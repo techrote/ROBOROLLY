@@ -8,6 +8,7 @@ var _controls:Label
 var _charge:ProgressBar
 var _motion:Label
 var _spillway:Label
+var _canopy:Label
 func _ready()->void:
 	var box:=VBoxContainer.new()
 	box.position=Vector2(21,20)
@@ -27,6 +28,7 @@ func _ready()->void:
 	_charge=ProgressBar.new();_charge.max_value=1.0;_charge.step=.01;_charge.show_percentage=false;_charge.custom_minimum_size=Vector2(180,9);stack.add_child(_charge)
 	_motion=Label.new();stack.add_child(_motion)
 	_spillway=Label.new();_spillway.add_theme_color_override("font_color",Color("#b9e6d0"));stack.add_child(_spillway)
+	_canopy=Label.new();_canopy.add_theme_color_override("font_color",Color("#f0d7a2"));stack.add_child(_canopy)
 	_controls=Label.new()
 	_controls.text="WASD move  |  Space hold/release hop  |  Shift brake\nHold C / pad X slide & grind  |  RMB orbit  |  Wheel zoom  |  F recenter  |  R retry"
 	_controls.add_theme_font_size_override("font_size",14)
@@ -39,13 +41,13 @@ func refresh()->void:
 	var s:Dictionary=_robot.motion_snapshot() if is_instance_valid(_robot) else {}
 	var c:Dictionary=_challenge.status_snapshot() if is_instance_valid(_challenge) else {}
 	var hz:=float(Engine.physics_ticks_per_second)
-	_main.text="%s  •  %.2fs" % [str(c.get("phase","WAITING")),float(c.get("ticks",0))/hz]
+	_main.text="%s  â€¢  %.2fs" % [str(c.get("phase","WAITING")),float(c.get("ticks",0))/hz]
 	var result:Dictionary=c.get("result",{})
 	var suffix:=""
 	if not result.is_empty():
 		var route:String=result.get("route","")
 		var best:Dictionary=c.get("best_ticks",{})
-		suffix="  |  "+route.capitalize()+" · best %.2fs" % (float(best.get(route,result.get("ticks",0)))/hz)
+		suffix="  |  "+route.capitalize()+" Â· best %.2fs" % (float(best.get(route,result.get("ticks",0)))/hz)
 	var spill:Dictionary=c.get("spillway",{})
 	var spill_phase:String=str(spill.get("phase","LOCKED"))
 	var hint:String=str(c.get("hint","Ready"))
@@ -67,8 +69,36 @@ func refresh()->void:
 		_spillway.text="SPILLWAY COMPLETE  %.2fs  |  %s\nBest %.2fs  |  R retry" % [float(sr.get("ticks",0))/hz,route.replace("_"," ").capitalize(),float(sb.get(route,sr.get("ticks",0)))/hz]
 	elif spill_phase=="INVALID":
 		_spillway.text="SPILLWAY INVALID  |  %.2fs\n%s" % [float(spill.get("ticks",0))/hz,hint]
+	_refresh_canopy(c,spill_phase,hint,hz)
 	_charge.value=clampf(float(s.get("charge",0.0)),0.0,1.0)
+func _refresh_canopy(c:Dictionary,spill_phase:String,hint:String,hz:float)->void:
+	# Read the independent earned stage. A previously set PB is not a new
+	# award, and a locked/unearned fresh actor cannot show a stale result.
+	var garden:Dictionary=c.get("canopy",{})
+	var phase:String=str(garden.get("phase","LOCKED"))
+	var earned:bool=c.get("phase")=="FINISHED" and spill_phase=="FINISHED"
+	var records:Dictionary=garden.get("best_ticks",{})
+	var pbs:Array[String]=[]
+	for route:String in ["GARDEN_BANK","OFFSET_HOP","GARDEN_RECOVERY"]:
+		var t:=int(records.get(route,0))
+		if t>0:pbs.append("%s %.2fs"%[route.replace("_"," ").capitalize(),float(t)/hz])
+	var previous:="Garden PBs: "+" | ".join(pbs)
+	_canopy.text=""
+	if phase=="LOCKED" or not earned:
+		if not pbs.is_empty():_canopy.text=previous+"\nEarn greenhouse and spillway again"
+	elif phase=="AVAILABLE":
+		_canopy.text="HANGING GARDEN AVAILABLE | Roll ahead or R retry"+("\n"+previous if not pbs.is_empty() else "")
+	elif phase=="RUNNING":
+		_canopy.text="HANGING GARDEN  %.2fs  |  %.1f m\n%s" % [float(garden.get("ticks",0))/hz,float(garden.get("distance",0.0)),hint]
+	elif phase=="FINISHED":
+		var gr:Dictionary=garden.get("result",{})
+		var route:String=str(gr.get("route",""))
+		if route in ["GARDEN_BANK","OFFSET_HOP","GARDEN_RECOVERY"] and int(gr.get("ticks",0))>0:
+			_canopy.text="GARDEN COMPLETE  %.2fs  |  %s\nBest %.2fs  |  R retry"%[float(gr.ticks)/hz,route.replace("_"," ").capitalize(),float(records.get(route,gr.ticks))/hz]
+	elif phase=="INVALID":
+		_canopy.text="GARDEN INVALID | %.2fs\n%s"%[float(garden.get("ticks",0))/hz,hint]
+	_canopy.visible=not _canopy.text.is_empty()
 func _process(_dt:float)->void:refresh()
 func display_snapshot()->Dictionary:
-	return {"headline":_main.text,"detail":_detail.text,"charge":_charge.value,"controls":_controls.text,"motion":_motion.text,"spillway":_spillway.text,"spillway_visible":_spillway.visible}
+	return {"headline":_main.text,"detail":_detail.text,"charge":_charge.value,"controls":_controls.text,"motion":_motion.text,"spillway":_spillway.text,"spillway_visible":_spillway.visible,"canopy":_canopy.text,"canopy_visible":_canopy.visible}
 
