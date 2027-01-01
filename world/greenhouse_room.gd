@@ -22,6 +22,7 @@ func _ready()->void:
 	palette={"concrete":_mat(Color("#888e79")),"copper":_mat(Color("#8e6f49"),.55),"teal":_mat(Color("#47766e"),.42),"dark":_mat(Color("#374c4b"),.5),"green":_mat(Color("#b6cb83")),"amber":_mat(Color("#efb55f"))}
 	_build()
 	preload("res://world/condensate_spillway.gd").new().build(self)
+	preload("res://world/hanging_garden.gd").new().build(self)
 func _visual_box(parent:Node3D,pos:Vector3,size:Vector3,mat:Material)->MeshInstance3D:
 	var m:=BoxMesh.new();m.size=size
 	var mesh:=MeshInstance3D.new();mesh.mesh=m;mesh.position=pos;mesh.material_override=mat
