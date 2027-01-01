@@ -8,4 +8,8 @@ Creative reference: [xQc keeps improving Rolly!](https://www.youtube.com/watch?v
 - [Six-lane swarm and shared contracts](docs/LANES.md)
 - [Native toolchain, Vulkan and XeonRig](docs/TOOLCHAIN.md)
 
-Status: initial source seed, not a playable evaluator. Open `project.godot` after installing the pinned compatible Rapier extension; the boot scene reports its actual physics backend and refuses to label stock Godot physics as Rapier. All further feature development is coordinated on a cumulative draft with privately delivered native evaluators before owner admission.
+Status: first playable native room integrated on the cumulative draft. Headless native Rapier3D qualification is actual: ordinary keyboard and controller input reached a physical route finish and performed a fresh retry. No Vulkan frame or human playtest has been qualified yet.
+
+Controls: WASD or arrows / left stick = camera-relative drive; hold then release Space / A to hop; Shift / B brake; right mouse drag / right stick orbit; wheel zoom; F / Y recenter; R / Start retry. The room has a gutter path and optional jump with a lower catch/return. A valid physical finish sets session-only route time; retry retains your best within the current session. No cloth, damage or grind mechanic is claimed yet.
+
+For a private portable Windows evaluator, extract the complete bundle into a writable folder and run Launch ROBOROLLY.cmd. It uses the pinned engine and Rapier addon, not a system installation. Keep the default Vulkan renderer. The launch script accepts `--headless --quit-after 180` for automated CPU-only startup verification. Use the separate native qualification instructions in docs/TOOLCHAIN.md for evidence.
