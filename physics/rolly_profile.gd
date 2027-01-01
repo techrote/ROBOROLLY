@@ -11,6 +11,7 @@ const BRAKE_LIMIT := 95.0
 const BALANCE_LIMIT := 190.0
 const TURN_LIMIT := 100.0
 const HOP_CHARGE_SECONDS := 0.65
+const HOP_CONTACT_GRACE := 0.15
 const HOP_VERTICAL := 3.2
 const HOP_FORWARD := 1.5
 const SHORT_HOP := 0.85

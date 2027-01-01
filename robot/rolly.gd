@@ -13,6 +13,7 @@ var grounded:=false
 var support_normal:=Vector3.UP
 var lean:=0.0
 var charge:=0.0
+var _hop_support_loss:=0.0
 var hop_count:=0
 var last_motor:=0.0
 var last_hop:=Vector3.ZERO
@@ -59,6 +60,7 @@ func clear_intent()->void:
 	# Focus loss cancels rather than releasing a charged hop.
 	jump_previous=false
 	charge=0.0
+	_hop_support_loss=0.0
 
 func _ready()->void:
 	_build()
@@ -256,10 +258,22 @@ func _physics_process(dt:float)->void:
 	var yaw_error:=facing.signed_angle_to(heading,Vector3.UP)
 	var yaw_torque:=clampf(yaw_error*185.0-angular.y*10.0,-Profile.TURN_LIMIT,Profile.TURN_LIMIT)
 	chassis.apply_torque(tilt_torque+Vector3.UP*yaw_torque)
-	if jump_intent and grounded and not brake_intent:
-		charge=minf(1.0,charge+dt/Profile.HOP_CHARGE_SECONDS)
-	elif not jump_intent and jump_previous:
-		if grounded and charge>.015 and not brake_intent:
+	# Small authored transitions can briefly lose native contact. Carry only
+	# charge already earned while held; flight cannot charge or launch.
+	# A long gap, brake, release or explicit focus-clear consumes that hold.
+	if brake_intent:
+		charge=0.0
+		_hop_support_loss=0.0
+	elif jump_intent:
+		if grounded:
+			_hop_support_loss=0.0
+			charge=minf(1.0,charge+dt/Profile.HOP_CHARGE_SECONDS)
+		else:
+			_hop_support_loss+=dt
+			if _hop_support_loss>Profile.HOP_CONTACT_GRACE:
+				charge=0.0
+	elif jump_previous:
+		if grounded and charge>.015:
 			# Deliberate game hop: a single finite physical impulse on each
 			# connected body, no position/velocity assignment or midair hop.
 			var rise:=lerpf(Profile.SHORT_HOP,Profile.HOP_VERTICAL,charge)
@@ -269,8 +283,10 @@ func _physics_process(dt:float)->void:
 			last_hop=launch
 			hop_count+=1
 		charge=0.0
-	elif not grounded or brake_intent:
+		_hop_support_loss=0.0
+	else:
 		charge=0.0
+		_hop_support_loss=0.0
 	jump_previous=jump_intent
 
 ## Fresh dictionary, read-only values. Route ownership remains external.
