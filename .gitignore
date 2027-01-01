@@ -1,0 +1,11 @@
+# Godot local generated data
+.godot/
+.import/
+export_presets.local.cfg
+*.tmp
+*.log
+build/
+dist/
+addons/godot-rapier3d/
+addons/rapier3d/
+# Do not commit local saves, binaries, credentials or machine-specific state.
