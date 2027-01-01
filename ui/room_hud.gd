@@ -6,6 +6,8 @@ var _main:Label
 var _detail:Label
 var _controls:Label
 var _charge:ProgressBar
+var _motion:Label
+var _spillway:Label
 func _ready()->void:
 	var box:=VBoxContainer.new()
 	box.position=Vector2(21,20)
@@ -23,8 +25,10 @@ func _ready()->void:
 	_main=Label.new();_main.add_theme_font_size_override("font_size",20);stack.add_child(_main)
 	_detail=Label.new();stack.add_child(_detail)
 	_charge=ProgressBar.new();_charge.max_value=1.0;_charge.step=.01;_charge.show_percentage=false;_charge.custom_minimum_size=Vector2(180,9);stack.add_child(_charge)
+	_motion=Label.new();stack.add_child(_motion)
+	_spillway=Label.new();_spillway.add_theme_color_override("font_color",Color("#b9e6d0"));stack.add_child(_spillway)
 	_controls=Label.new()
-	_controls.text="WASD move  |  Space hold/release hop  |  Shift brake\nRMB orbit  |  Wheel zoom  |  F recenter  |  R retry"
+	_controls.text="WASD move  |  Space hold/release hop  |  Shift brake\nHold C / pad X slide & grind  |  RMB orbit  |  Wheel zoom  |  F recenter  |  R retry"
 	_controls.add_theme_font_size_override("font_size",14)
 	stack.add_child(_controls)
 	refresh()
@@ -42,9 +46,29 @@ func refresh()->void:
 		var route:String=result.get("route","")
 		var best:Dictionary=c.get("best_ticks",{})
 		suffix="  |  "+route.capitalize()+" · best %.2fs" % (float(best.get(route,result.get("ticks",0)))/hz)
-	_detail.text="%s  |  %.1f m/s%s" % [str(c.get("hint","Ready")),float(s.get("speed",0.0)),suffix]
+	var spill:Dictionary=c.get("spillway",{})
+	var spill_phase:String=str(spill.get("phase","LOCKED"))
+	var hint:String=str(c.get("hint","Ready"))
+	# The first earned receipt remains visible and timed independently.
+	_detail.text="%s  |  %.1f m/s%s" % ["Greenhouse complete" if c.get("phase")=="FINISHED" and spill_phase!="LOCKED" else hint,float(s.get("speed",0.0)),suffix]
+	_motion.text="GRIND" if s.get("grind",false) else "SLIDE" if s.get("slide",false) else "AIRBORNE" if s.get("airborne",false) else "ROLL"
+	if s.get("grind",false):_motion.text+="  |  "+str(s.get("grind_surface","")).replace("_"," ").capitalize()
+	if s.get("slide_coast",false):_motion.text+="  |  Coasting"
+	_spillway.visible=spill_phase!="LOCKED"
+	_spillway.text=""
+	if spill_phase=="AVAILABLE":
+		_spillway.text="SPILLWAY AVAILABLE | Roll ahead or R retry"
+	elif spill_phase=="RUNNING":
+		_spillway.text="SPILLWAY  %.2fs  |  %.1f m\n%s" % [float(spill.get("ticks",0))/hz,float(spill.get("distance",0.0)),hint]
+	elif spill_phase=="FINISHED":
+		var sr:Dictionary=spill.get("result",{})
+		var route:String=str(sr.get("route",""))
+		var sb:Dictionary=spill.get("best_ticks",{})
+		_spillway.text="SPILLWAY COMPLETE  %.2fs  |  %s\nBest %.2fs  |  R retry" % [float(sr.get("ticks",0))/hz,route.replace("_"," ").capitalize(),float(sb.get(route,sr.get("ticks",0)))/hz]
+	elif spill_phase=="INVALID":
+		_spillway.text="SPILLWAY INVALID  |  %.2fs\n%s" % [float(spill.get("ticks",0))/hz,hint]
 	_charge.value=clampf(float(s.get("charge",0.0)),0.0,1.0)
 func _process(_dt:float)->void:refresh()
 func display_snapshot()->Dictionary:
-	return {"headline":_main.text,"detail":_detail.text,"charge":_charge.value,"controls":_controls.text}
+	return {"headline":_main.text,"detail":_detail.text,"charge":_charge.value,"controls":_controls.text,"motion":_motion.text,"spillway":_spillway.text,"spillway_visible":_spillway.visible}
 

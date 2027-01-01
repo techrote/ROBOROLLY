@@ -34,7 +34,7 @@ func _input(event:InputEvent)->void:
 	if not _enabled or not is_instance_valid(_camera):return
 	if event is InputEventKey:
 		var key:int=event.physical_keycode if event.physical_keycode!=0 else event.keycode
-		if key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE,KEY_SHIFT]:
+		if key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE,KEY_SHIFT,KEY_C]:
 			if not event.echo:_keys[key]=event.pressed
 		elif event.pressed and not event.echo:
 			if key==KEY_F:_camera.recenter()
@@ -80,5 +80,7 @@ func _physics_process(dt:float)->void:
 			angle=heading.normalized().signed_angle_to(-target,Vector3.UP)
 		steer=clampf(-angle*2.0,-1.0,1.0)
 		drive=direction*stick.length()*lerpf(.24,1.0,maxf(0.0,cos(angle)))
+	if _robot.has_method("set_slide_intent"):
+		_robot.set_slide_intent(bool(_key(KEY_C)) or _buttons.get(JOY_BUTTON_X,false))
 	_robot.set_intent(drive,steer,bool(_key(KEY_SPACE)) or _buttons.get(JOY_BUTTON_A,false),bool(_key(KEY_SHIFT)) or _buttons.get(JOY_BUTTON_B,false))
 
