@@ -5,9 +5,12 @@ extends Node
 signal changed
 signal finished(receipt:Dictionary)
 signal restart_requested(token:int)
+signal spillway_finished(receipt:Dictionary)
 const VERSION:=1
 const MIN_ROUTE_DISTANCE:=35.0
 const MAX_SAMPLE_STEP:=2.0
+const SPILL_MIN_DISTANCE:=30.0
+const SPILL_MIN_CONTACT_TICKS:=8
 var _room:Node
 var _robot:Node
 var _phase:="UNBOUND"
@@ -32,6 +35,21 @@ var _catch_contact:=false
 var _result:Dictionary={}
 var _best:Dictionary={}
 var _next:="Bind to room"
+# The optional second result is deliberately separate. Original phase,
+# receipt, records and finished signal remain unchanged after banking.
+var _spill_phase:="LOCKED"
+var _spill_start:=0
+var _spill_ticks:=0
+var _spill_distance:=0.0
+var _spill_last_sample:=-1
+var _spill_markers:Array[String]=[]
+var _spill_bank_ticks:=0
+var _spill_rail_ticks:=0
+var _spill_tray_ticks:=0
+var _spill_basin_ticks:=0
+var _spill_result:Dictionary={}
+var _spill_best:Dictionary={}
+var _spill_route:=""
 
 func _valid_pair(room:Node,robot:Node)->bool:
 	return is_instance_valid(room) and is_instance_valid(robot) and room.has_signal("marker_crossed") and room.has_method("bind_actor") and room.has_method("spawn_transform") and robot.has_method("motion_snapshot") and is_instance_valid(robot.chassis) and is_instance_valid(robot.wheel)
@@ -50,6 +68,9 @@ func _reset_for_actor(room:Node,robot:Node)->void:
 	_markers.clear();_result.clear()
 	_crest=false;_launch=false;_received=false;_catch=false;_escape=false;_gutter=false
 	_gutter_contact=false;_receiver_contact=false;_catch_contact=false
+	_spill_phase="LOCKED";_spill_start=0;_spill_ticks=0;_spill_distance=0.0;_spill_last_sample=-1
+	_spill_markers.clear();_spill_result.clear();_spill_route=""
+	_spill_bank_ticks=0;_spill_rail_ticks=0;_spill_tray_ticks=0;_spill_basin_ticks=0
 	_previous=_robot.chassis.global_position;_have_previous=true
 	changed.emit()
 
@@ -80,6 +101,7 @@ func _sample()->void:
 	var s:Dictionary=_robot.motion_snapshot()
 	if not _valid_snapshot(s):
 		if _phase=="RUNNING":_invalidate("Invalid actor sample / retry")
+		elif _phase=="FINISHED" and _spill_phase in ["AVAILABLE","RUNNING"]:_spill_invalidate("Spillway: invalid actor sample / retry")
 		return
 	var p:Vector3=s.position
 	if _have_previous and _phase=="RUNNING":
@@ -87,7 +109,12 @@ func _sample()->void:
 		if step>MAX_SAMPLE_STEP:
 			_invalidate("Discontinuous movement / retry")
 		else:_distance+=step
+	elif _have_previous and _phase=="FINISHED" and _spill_phase in ["AVAILABLE","RUNNING"]:
+		var step:=p.distance_to(_previous)
+		if step>MAX_SAMPLE_STEP:_spill_invalidate("Spillway: discontinuous movement / retry")
+		elif _spill_phase=="RUNNING":_spill_distance+=step
 	_previous=p;_have_previous=true
+	if _phase=="FINISHED" and _spill_phase=="RUNNING":_sample_spill(s)
 	if _phase!="RUNNING":return
 	_elapsed=maxi(0,Engine.get_physics_frames()-_start_tick)
 	# Read actual contacting native bodies, not a declared visual tag or
@@ -102,11 +129,13 @@ func _physics_process(_dt:float)->void:
 	_sample()
 
 func _on_marker(id:String,p:Vector3)->void:
-	if _phase not in ["ARMED","RUNNING"] or not is_instance_valid(_robot):return
+	if _phase not in ["ARMED","RUNNING","FINISHED"] or not is_instance_valid(_robot):return
 	var s:Dictionary=_robot.motion_snapshot()
 	if not _valid_snapshot(s) or not p.is_finite() or p.distance_to(s.position)>.4:return
 	# Sample before marker processing to catch a same-frame large relocation.
 	_sample()
+	if _phase=="FINISHED":
+		_spill_marker(id,s);return
 	if _phase=="ARMED":
 		if id!="arrival" or not s.grounded or s.velocity.z>=-.15:return
 		_phase="RUNNING";_start_tick=Engine.get_physics_frames()
@@ -140,11 +169,67 @@ func _on_marker(id:String,p:Vector3)->void:
 			if route.is_empty():
 				_next="Finish not qualified / missing physical branch";changed.emit();return
 			_markers.append(id);_phase="FINISHED";_next="Route complete / retry anytime"
+			if _room.has_method("marker_positions") and _room.marker_positions().has("spill_entry"):
+				_spill_phase="AVAILABLE";_next="Route complete / roll ahead into optional spillway or retry"
 			_result={"run_id":_run_id,"route":route,"ticks":_elapsed,"distance":_distance,"markers":_markers.duplicate()}
 			if not _best.has(route) or _elapsed<int(_best[route]):_best[route]=_elapsed
 			finished.emit(_result.duplicate(true))
 	changed.emit()
 
+func _spill_invalidate(hint:String)->void:
+	_spill_phase="INVALID";_next=hint;changed.emit()
+
+func _sample_spill(s:Dictionary)->void:
+	var frame:=Engine.get_physics_frames()
+	_spill_ticks=maxi(0,frame-_spill_start)
+	if frame==_spill_last_sample:return
+	_spill_last_sample=frame
+	if not s.get("grounded",false):return
+	var bank:=false
+	var rail:=false
+	var tray:=false
+	var basin:=false
+	for body in _robot.wheel.get_colliding_bodies():
+		if not is_instance_valid(body):continue
+		var id:=str(body.name)
+		bank=bank or id.begins_with("SpillBank")
+		tray=tray or id=="SpillUndertray"
+		basin=basin or id=="SpillBasin"
+		rail=rail or (id=="SpillRail" and s.get("grind",false) and s.get("grind_surface","")=="condensate_spillway_rail")
+	_spill_bank_ticks+=int(bank);_spill_rail_ticks+=int(rail)
+	_spill_tray_ticks+=int(tray);_spill_basin_ticks+=int(basin)
+
+func _spill_marker(id:String,s:Dictionary)->void:
+	if not id.begins_with("spill_"):return
+	if _spill_phase=="AVAILABLE":
+		if id!="spill_entry" or not s.grounded or s.velocity.z>=-.15:return
+		_spill_phase="RUNNING";_spill_start=Engine.get_physics_frames()
+		_spill_ticks=0;_spill_distance=0.0;_spill_markers.append(id)
+		_next="Spillway: choose swept bank, hold slide on rail, or lower tray"
+		changed.emit();return
+	if _spill_phase!="RUNNING" or id in _spill_markers:return
+	match id:
+		"spill_bank","spill_rail","spill_undertray":
+			if _spill_route.is_empty():
+				_spill_markers.append(id);_next="Spillway: follow line to basin"
+		"spill_rejoin":
+			if "spill_rail" in _spill_markers and _spill_rail_ticks>=SPILL_MIN_CONTACT_TICKS:_spill_route="RAIL_GRIND"
+			elif "spill_bank" in _spill_markers and _spill_bank_ticks>=SPILL_MIN_CONTACT_TICKS:_spill_route="SWEPT_BANK"
+			elif "spill_undertray" in _spill_markers and _spill_tray_ticks>=SPILL_MIN_CONTACT_TICKS:_spill_route="LOWER_TRAY"
+			if _spill_route.is_empty():
+				_next="Spillway: missing physical branch / retry";changed.emit();return
+			_spill_markers.append(id);_next="Spillway: roll through basin exit"
+		"spill_exit":
+			if _spill_route.is_empty() or not "spill_rejoin" in _spill_markers or _spill_distance<SPILL_MIN_DISTANCE or _spill_basin_ticks<SPILL_MIN_CONTACT_TICKS or not s.grounded or s.velocity.z>=-.15:
+				_next="Spillway exit not qualified / retry";changed.emit();return
+			_spill_markers.append(id);_spill_phase="FINISHED"
+			_spill_result={"run_id":_run_id,"route":_spill_route,"ticks":_spill_ticks,"distance":_spill_distance,"markers":_spill_markers.duplicate(),"contact_ticks":{"bank":_spill_bank_ticks,"rail_grind":_spill_rail_ticks,"tray":_spill_tray_ticks,"basin":_spill_basin_ticks}}
+			if not _spill_best.has(_spill_route) or _spill_ticks<int(_spill_best[_spill_route]):_spill_best[_spill_route]=_spill_ticks
+			_next="Spillway complete: "+_spill_route.capitalize()+" · %.2fs / retry" % (float(_spill_ticks)/Engine.physics_ticks_per_second)
+			spillway_finished.emit(_spill_result.duplicate(true))
+	changed.emit()
+
 func status_snapshot()->Dictionary:
 	return {"version":VERSION,"phase":_phase,"run_id":_run_id,"ticks":_elapsed,"distance":_distance,
-		"markers":_markers.duplicate(),"hint":_next,"result":_result.duplicate(true),"best_ticks":_best.duplicate(true)}
+		"markers":_markers.duplicate(),"hint":_next,"result":_result.duplicate(true),"best_ticks":_best.duplicate(true),"spillway":{"phase":_spill_phase,"ticks":_spill_ticks,"distance":_spill_distance,
+		"markers":_spill_markers.duplicate(),"result":_spill_result.duplicate(true),"best_ticks":_spill_best.duplicate(true)}}
