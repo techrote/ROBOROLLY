@@ -56,7 +56,7 @@ func _bind_view()->bool:
 	if not camera.bind(robot):return false
 	camera.make_current()
 	if not controls.bind(robot,camera,challenge):return false
-	hud.bind(robot,challenge)
+	hud.bind(robot,challenge,room,camera)
 	return true
 func _queue_retry(token:int)->void:
 	if _pending!=0:return

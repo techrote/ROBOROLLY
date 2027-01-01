@@ -9,6 +9,12 @@ var _charge:ProgressBar
 var _motion:Label
 var _spillway:Label
 var _canopy:Label
+var _turnback:Label
+var _turnback_kind:=""
+var _turnback_bearing:=""
+var _room:Node3D
+var _camera:Camera3D
+const Turnback=preload("res://ui/turnback_guide.gd")
 func _ready()->void:
 	var box:=VBoxContainer.new()
 	box.position=Vector2(21,20)
@@ -29,13 +35,14 @@ func _ready()->void:
 	_motion=Label.new();stack.add_child(_motion)
 	_spillway=Label.new();_spillway.add_theme_color_override("font_color",Color("#b9e6d0"));stack.add_child(_spillway)
 	_canopy=Label.new();_canopy.add_theme_color_override("font_color",Color("#f0d7a2"));stack.add_child(_canopy)
+	_turnback=Label.new();_turnback.add_theme_color_override("font_color",Color("#b9e3d1"));stack.add_child(_turnback)
 	_controls=Label.new()
 	_controls.text="WASD move  |  Space hold/release hop  |  Shift brake\nHold C / pad X slide & grind  |  RMB orbit  |  Wheel zoom  |  F recenter  |  R retry"
 	_controls.add_theme_font_size_override("font_size",14)
 	stack.add_child(_controls)
 	refresh()
-func bind(robot:Node,challenge:Node)->void:
-	_robot=robot;_challenge=challenge
+func bind(robot:Node,challenge:Node,room:Node3D=null,camera:Camera3D=null)->void:
+	_robot=robot;_challenge=challenge;_room=room;_camera=camera
 	if is_instance_valid(_main):refresh()
 func refresh()->void:
 	var s:Dictionary=_robot.motion_snapshot() if is_instance_valid(_robot) else {}
@@ -70,6 +77,7 @@ func refresh()->void:
 	elif spill_phase=="INVALID":
 		_spillway.text="SPILLWAY INVALID  |  %.2fs\n%s" % [float(spill.get("ticks",0))/hz,hint]
 	_refresh_canopy(c,spill_phase,hint,hz)
+	_refresh_turnback(s)
 	_charge.value=clampf(float(s.get("charge",0.0)),0.0,1.0)
 func _refresh_canopy(c:Dictionary,spill_phase:String,hint:String,hz:float)->void:
 	# Read the independent earned stage. A previously set PB is not a new
@@ -98,7 +106,26 @@ func _refresh_canopy(c:Dictionary,spill_phase:String,hint:String,hz:float)->void
 	elif phase=="INVALID":
 		_canopy.text="GARDEN INVALID | %.2fs\n%s"%[float(garden.get("ticks",0))/hz,hint]
 	_canopy.visible=not _canopy.text.is_empty()
+func _refresh_turnback(s:Dictionary)->void:
+	var guide:Dictionary={}
+	if is_instance_valid(_room) and is_instance_valid(_camera) and is_instance_valid(_robot) and is_instance_valid(_robot.wheel) and bool(s.get("grounded",false)):
+		if _room.has_method("marker_positions") and _camera.has_method("forward_flat") and _camera.has_method("right_flat"):
+			var supports:Array[String]=[]
+			var relevant:=false
+			for b:Node3D in _robot.wheel.get_colliding_bodies():
+				if is_instance_valid(b):
+					var name_:String=str(b.name)
+					supports.append(name_)
+					relevant=relevant or name_=="CanopyEnd" or name_.begins_with("Turnback")
+			var position:Vector3=s.get("position",Vector3.INF)
+			if relevant and position.is_finite():
+				var basis:=_room.global_basis.inverse()
+				guide=Turnback.suggest(_room.to_local(position),true,supports,_room.marker_positions(),basis*_camera.forward_flat(),basis*_camera.right_flat())
+	var text:String=str(guide.get("text",""))
+	if _turnback.text!=text:_turnback.text=text
+	_turnback.visible=not text.is_empty()
+	_turnback_kind=str(guide.get("kind",""));_turnback_bearing=str(guide.get("bearing",""))
 func _process(_dt:float)->void:refresh()
 func display_snapshot()->Dictionary:
-	return {"headline":_main.text,"detail":_detail.text,"charge":_charge.value,"controls":_controls.text,"motion":_motion.text,"spillway":_spillway.text,"spillway_visible":_spillway.visible,"canopy":_canopy.text,"canopy_visible":_canopy.visible}
+	return {"headline":_main.text,"detail":_detail.text,"charge":_charge.value,"controls":_controls.text,"motion":_motion.text,"spillway":_spillway.text,"spillway_visible":_spillway.visible,"canopy":_canopy.text,"canopy_visible":_canopy.visible,"turnback":_turnback.text,"turnback_visible":_turnback.visible,"turnback_kind":_turnback_kind,"turnback_bearing":_turnback_bearing}
 
