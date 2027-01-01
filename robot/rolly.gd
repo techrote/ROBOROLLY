@@ -31,6 +31,12 @@ var air_trim:=Vector3.ZERO
 var air_trim_along:=0.0
 var tyre_material:PhysicsMaterial
 var _was_grounded:=false
+# The normal cross-product error is singular at the antipodal upright
+# target. A small bounded error floor there is equivalent to an ordinary
+# 11.5-degree tilt correction and uses the existing balance torque cap.
+const INVERTED_UP_DOT:=-.995
+const INVERTED_ERROR_FLOOR:=.20
+var inverted_recovery:=false
 
 ## v1: signed normalized drive (+forward/-reverse), steer (+right/-left),
 ## held jump (release commits) and held brake. Consumers own key/gaze mapping.
@@ -229,7 +235,19 @@ func _physics_process(dt:float)->void:
 	chassis.apply_torque(-axis*last_motor)
 	lean=clampf(steer_intent*speed*.035,-.25,.25)
 	var upright_target:=Vector3.UP.rotated(heading,lean).rotated(axis,-drive_intent*.035)
-	var error:=chassis.global_basis.y.cross(upright_target)
+	var body_up:=chassis.global_basis.y
+	var error:=body_up.cross(upright_target)
+	# When resting on the shell exactly upside down, cross() approaches
+	# zero even though the desired attitude is a half turn away. Do not
+	# wait for rounding noise to tip the toy. Preserve the actual error
+	# direction where meaningful; its exact antipodal tie is a roll about
+	# the current heading. Native contact, gravity and the same capped
+	# tilt torque perform the recovery. Never add lift or use it in flight
+	# or on a supported wheel, including ordinary slide/grind.
+	inverted_recovery=not grounded and wheel.get_contact_count()==0 and chassis.get_contact_count()>0 and body_up.dot(upright_target)<INVERTED_UP_DOT
+	if inverted_recovery:
+		var correction:=error.normalized() if error.length_squared()>.0001 else (heading-body_up*heading.dot(body_up)).normalized()
+		error=correction*INVERTED_ERROR_FLOOR
 	var angular:=chassis.angular_velocity
 	var tilt_torque:Vector3=((error*185.0)-(angular-Vector3.UP*angular.y)*20.0).limit_length(Profile.BALANCE_LIMIT)
 	var facing:Vector3=-chassis.global_basis.z
@@ -261,6 +279,6 @@ func motion_snapshot()->Dictionary:
 	return {"version":INTENT_VERSION,"position":chassis.global_position,"velocity":chassis.linear_velocity,
 		"speed":chassis.linear_velocity.length(),"heading":heading,"grounded":grounded,
 		"support_normal":support_normal,"contact_count":wheel.get_contact_count(),"lean":lean,
-		"upright":chassis.global_basis.y.dot(Vector3.UP),"charge":charge,"hop_count":hop_count,
+		"upright":chassis.global_basis.y.dot(Vector3.UP),"inverted_recovery":inverted_recovery,"charge":charge,"hop_count":hop_count,
 		"last_hop":last_hop,"landed":landed,"motor":last_motor,"brake":brake_intent,
 		"airborne":not grounded,"air_trim":air_trim,"air_trim_along":air_trim_along,"slide":sliding,"grind":grinding,"grind_surface":grind_surface,"slide_coast":slide_coast,"tyre_friction":tyre_material.friction}
