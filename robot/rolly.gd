@@ -22,6 +22,12 @@ var jump_intent:=false
 var brake_intent:=false
 var jump_previous:=false
 var landed:=false
+var slide_intent:=false
+var sliding:=false
+var grinding:=false
+var grind_surface:=""
+var slide_coast:=false
+var tyre_material:PhysicsMaterial
 var _was_grounded:=false
 
 ## v1: signed normalized drive (+forward/-reverse), steer (+right/-left),
@@ -32,8 +38,14 @@ func set_intent(drive:float,steer:float,jump_held:bool,braking:bool)->void:
 	jump_intent=jump_held
 	brake_intent=braking
 
+## Optional held input, independent of stable v1 set_intent signature.
+## The consumer calls this alongside its ordinary four-argument intent.
+func set_slide_intent(held:bool)->void:
+	slide_intent=held
+
 func clear_intent()->void:
 	set_intent(0,0,false,false)
+	slide_intent=false
 	# Focus loss cancels rather than releasing a charged hop.
 	jump_previous=false
 	charge=0.0
@@ -123,10 +135,10 @@ func _build()->void:
 	wheel.angular_damp=.035
 	wheel.linear_damp=.025
 	wheel.collision_layer=4;wheel.collision_mask=1
-	var tyre:=PhysicsMaterial.new()
-	tyre.friction=.92
-	tyre.bounce=.015
-	wheel.physics_material_override=tyre
+	tyre_material=PhysicsMaterial.new()
+	tyre_material.friction=Profile.ROLL_GRIP
+	tyre_material.bounce=.015
+	wheel.physics_material_override=tyre_material
 	add_child(wheel)
 	var shape:=CollisionShape3D.new()
 	var disc:=CylinderShape3D.new()
@@ -145,6 +157,30 @@ func _build()->void:
 	axle.exclude_nodes_from_collision=true
 	axle.set_flag(HingeJoint3D.FLAG_ENABLE_MOTOR,false)
 
+func _update_slide(hit:Dictionary,planar:Vector3)->void:
+	var threshold:=Profile.SLIDE_EXIT_SPEED if sliding else Profile.SLIDE_ENTER_SPEED
+	sliding=slide_intent and grounded and not brake_intent and planar.length()>=threshold
+	grinding=false
+	grind_surface=""
+	slide_coast=false
+	# The support ray has already been paired with the actual native wheel
+	# contact. Only a tagged narrow beam's top face and aligned motion can
+	# enter grind. No guide force, attachment, scoring or transform write.
+	if sliding:
+		var surface:=hit.collider as Node3D
+		if is_instance_valid(surface) and surface.is_in_group("roborolly_grind_surface"):
+			var rail_up:=surface.global_basis.y.normalized()
+			var tangent:Vector3=wheel.linear_velocity
+			tangent-=rail_up*tangent.dot(rail_up)
+			var rail_axis:=surface.global_basis.z.normalized()
+			var surface_id:=str(surface.get_meta("surface_id",""))
+			if not surface_id.is_empty() and support_normal.dot(rail_up)>.92 and tangent.length()>.85 and absf(tangent.normalized().dot(rail_axis))>=Profile.GRIND_ALIGNMENT:
+				grinding=true
+				grind_surface=surface_id
+	var friction:=Profile.GRIND_GRIP if grinding else Profile.SLIDE_GRIP if sliding else Profile.ROLL_GRIP
+	if not is_equal_approx(tyre_material.friction,friction):
+		tyre_material.friction=friction
+
 func _physics_process(dt:float)->void:
 	if not is_instance_valid(chassis):return
 	var space:=get_world_3d().direct_space_state
@@ -156,6 +192,7 @@ func _physics_process(dt:float)->void:
 	_was_grounded=grounded
 	var planar:=Vector3(chassis.linear_velocity.x,0,chassis.linear_velocity.z)
 	var speed:=planar.length()
+	_update_slide(hit,planar)
 	# Look-ahead heading is game intent; the actual physical body follows
 	# only through bounded torques, preserving momentum through turns.
 	var turn_rate:=lerpf(2.6,1.05,clampf(speed/8,0,1))
@@ -166,6 +203,11 @@ func _physics_process(dt:float)->void:
 	last_motor=0.0
 	if brake_intent or absf(drive_intent)>.01:
 		last_motor=clampf(((0.0 if brake_intent else desired)-relative_rate)*(10.5 if brake_intent else 5.5),-Profile.BRAKE_LIMIT if brake_intent else -Profile.MOTOR_LIMIT,Profile.BRAKE_LIMIT if brake_intent else Profile.MOTOR_LIMIT)
+	# In a held real slide, matching overspeed freewheels. Braking and
+	# intentional reversal still use the existing bounded axle torque.
+	if sliding and absf(drive_intent)>.01 and last_motor*drive_intent>0.0:
+		last_motor=0.0
+		slide_coast=true
 	wheel.apply_torque(axis*last_motor)
 	chassis.apply_torque(-axis*last_motor)
 	lean=clampf(steer_intent*speed*.035,-.25,.25)
@@ -204,4 +246,4 @@ func motion_snapshot()->Dictionary:
 		"support_normal":support_normal,"contact_count":wheel.get_contact_count(),"lean":lean,
 		"upright":chassis.global_basis.y.dot(Vector3.UP),"charge":charge,"hop_count":hop_count,
 		"last_hop":last_hop,"landed":landed,"motor":last_motor,"brake":brake_intent,
-		"airborne":not grounded,"slide":false}
+		"airborne":not grounded,"slide":sliding,"grind":grinding,"grind_surface":grind_surface,"slide_coast":slide_coast,"tyre_friction":tyre_material.friction}

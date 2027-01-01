@@ -14,3 +14,11 @@ const HOP_CHARGE_SECONDS := 0.65
 const HOP_VERTICAL := 3.2
 const HOP_FORWARD := 1.5
 const SHORT_HOP := 0.85
+
+# Hold-to-slide is opt-in. Actual support and speed determine engagement.
+const ROLL_GRIP := .92
+const SLIDE_GRIP := .15
+const GRIND_GRIP := .055
+const SLIDE_ENTER_SPEED := 1.5
+const SLIDE_EXIT_SPEED := .85
+const GRIND_ALIGNMENT := .85
