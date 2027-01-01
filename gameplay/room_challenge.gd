@@ -6,11 +6,14 @@ signal changed
 signal finished(receipt:Dictionary)
 signal restart_requested(token:int)
 signal spillway_finished(receipt:Dictionary)
+signal canopy_finished(receipt:Dictionary)
 const VERSION:=1
 const MIN_ROUTE_DISTANCE:=35.0
 const MAX_SAMPLE_STEP:=2.0
 const SPILL_MIN_DISTANCE:=30.0
 const SPILL_MIN_CONTACT_TICKS:=8
+const CANOPY_MIN_DISTANCE:=32.0
+const CANOPY_MIN_CONTACT_TICKS:=8
 var _room:Node
 var _robot:Node
 var _phase:="UNBOUND"
@@ -50,6 +53,22 @@ var _spill_basin_ticks:=0
 var _spill_result:Dictionary={}
 var _spill_best:Dictionary={}
 var _spill_route:=""
+# Third earned stage is session-only and never changes previously banked receipts.
+var _canopy_phase:="LOCKED"
+var _canopy_start:=0
+var _canopy_ticks:=0
+var _canopy_distance:=0.0
+var _canopy_last_sample:=-1
+var _canopy_start_hops:=0
+var _canopy_markers:Array[String]=[]
+var _canopy_bank_ticks:=0
+var _canopy_receiver_ticks:=0
+var _canopy_catch_ticks:=0
+var _canopy_end_ticks:=0
+var _canopy_route:=""
+var _canopy_result:Dictionary={}
+var _canopy_best:Dictionary={}
+
 
 func _valid_pair(room:Node,robot:Node)->bool:
 	return is_instance_valid(room) and is_instance_valid(robot) and room.has_signal("marker_crossed") and room.has_method("bind_actor") and room.has_method("spawn_transform") and robot.has_method("motion_snapshot") and is_instance_valid(robot.chassis) and is_instance_valid(robot.wheel)
@@ -71,6 +90,9 @@ func _reset_for_actor(room:Node,robot:Node)->void:
 	_spill_phase="LOCKED";_spill_start=0;_spill_ticks=0;_spill_distance=0.0;_spill_last_sample=-1
 	_spill_markers.clear();_spill_result.clear();_spill_route=""
 	_spill_bank_ticks=0;_spill_rail_ticks=0;_spill_tray_ticks=0;_spill_basin_ticks=0
+	_canopy_phase="LOCKED";_canopy_start=0;_canopy_ticks=0;_canopy_distance=0.0;_canopy_last_sample=-1;_canopy_start_hops=0
+	_canopy_markers.clear();_canopy_result.clear();_canopy_route=""
+	_canopy_bank_ticks=0;_canopy_receiver_ticks=0;_canopy_catch_ticks=0;_canopy_end_ticks=0
 	_previous=_robot.chassis.global_position;_have_previous=true
 	changed.emit()
 
@@ -102,6 +124,7 @@ func _sample()->void:
 	if not _valid_snapshot(s):
 		if _phase=="RUNNING":_invalidate("Invalid actor sample / retry")
 		elif _phase=="FINISHED" and _spill_phase in ["AVAILABLE","RUNNING"]:_spill_invalidate("Spillway: invalid actor sample / retry")
+		elif _phase=="FINISHED" and _canopy_phase in ["AVAILABLE","RUNNING"]:_canopy_invalidate("Garden: invalid actor sample / retry")
 		return
 	var p:Vector3=s.position
 	if _have_previous and _phase=="RUNNING":
@@ -113,8 +136,13 @@ func _sample()->void:
 		var step:=p.distance_to(_previous)
 		if step>MAX_SAMPLE_STEP:_spill_invalidate("Spillway: discontinuous movement / retry")
 		elif _spill_phase=="RUNNING":_spill_distance+=step
+	elif _have_previous and _phase=="FINISHED" and _canopy_phase in ["AVAILABLE","RUNNING"]:
+		var step:=p.distance_to(_previous)
+		if step>MAX_SAMPLE_STEP:_canopy_invalidate("Garden: discontinuous movement / retry")
+		elif _canopy_phase=="RUNNING":_canopy_distance+=step
 	_previous=p;_have_previous=true
 	if _phase=="FINISHED" and _spill_phase=="RUNNING":_sample_spill(s)
+	if _phase=="FINISHED" and _canopy_phase=="RUNNING":_sample_canopy(s)
 	if _phase!="RUNNING":return
 	_elapsed=maxi(0,Engine.get_physics_frames()-_start_tick)
 	# Read actual contacting native bodies, not a declared visual tag or
@@ -135,7 +163,9 @@ func _on_marker(id:String,p:Vector3)->void:
 	# Sample before marker processing to catch a same-frame large relocation.
 	_sample()
 	if _phase=="FINISHED":
-		_spill_marker(id,s);return
+		if id.begins_with("canopy_"):_canopy_marker(id,s)
+		else:_spill_marker(id,s)
+		return
 	if _phase=="ARMED":
 		if id!="arrival" or not s.grounded or s.velocity.z>=-.15:return
 		_phase="RUNNING";_start_tick=Engine.get_physics_frames()
@@ -225,11 +255,73 @@ func _spill_marker(id:String,s:Dictionary)->void:
 			_spill_markers.append(id);_spill_phase="FINISHED"
 			_spill_result={"run_id":_run_id,"route":_spill_route,"ticks":_spill_ticks,"distance":_spill_distance,"markers":_spill_markers.duplicate(),"contact_ticks":{"bank":_spill_bank_ticks,"rail_grind":_spill_rail_ticks,"tray":_spill_tray_ticks,"basin":_spill_basin_ticks}}
 			if not _spill_best.has(_spill_route) or _spill_ticks<int(_spill_best[_spill_route]):_spill_best[_spill_route]=_spill_ticks
-			_next="Spillway complete: "+_spill_route.capitalize()+" · %.2fs / retry" % (float(_spill_ticks)/Engine.physics_ticks_per_second)
+			_next="Spillway complete: "+_spill_route.capitalize()+" Â· %.2fs / retry" % (float(_spill_ticks)/Engine.physics_ticks_per_second)
+			if _room.has_method("marker_positions") and _room.marker_positions().has("canopy_entry"):
+				_canopy_phase="AVAILABLE";_next="Spillway complete / roll ahead into hanging garden or retry"
 			spillway_finished.emit(_spill_result.duplicate(true))
+	changed.emit()
+
+func _canopy_invalidate(hint:String)->void:
+	_canopy_phase="INVALID";_next=hint;changed.emit()
+
+func _sample_canopy(s:Dictionary)->void:
+	var frame:=Engine.get_physics_frames()
+	_canopy_ticks=maxi(0,frame-_canopy_start)
+	if frame==_canopy_last_sample:return
+	_canopy_last_sample=frame
+	if not s.get("grounded",false) or s.velocity.z>=-.15:return
+	var bank:=false;var receiver:=false;var catch_:=false;var end:=false
+	for body in _robot.wheel.get_colliding_bodies():
+		if not is_instance_valid(body):continue
+		var id:=str(body.name)
+		# Exact room-owned native collider, not a visual name, tag or unrelated actor.
+		if not _room.surfaces.has(id) or _room.surfaces[id]!=body:continue
+		bank=bank or id.begins_with("CanopyBank")
+		receiver=receiver or (id in ["CanopyReceiver","CanopyReceiverRunout"] and "canopy_takeoff" in _canopy_markers and int(s.hop_count)>_canopy_start_hops)
+		catch_=catch_ or (id in ["CanopyCatch","CanopyCatchExit"] and "canopy_takeoff" in _canopy_markers)
+		end=end or (id=="CanopyEnd" and "canopy_rejoin" in _canopy_markers)
+	_canopy_bank_ticks+=int(bank);_canopy_receiver_ticks+=int(receiver);_canopy_catch_ticks+=int(catch_);_canopy_end_ticks+=int(end)
+
+func _canopy_marker(id:String,s:Dictionary)->void:
+	if _spill_phase!="FINISHED" or not id.begins_with("canopy_"):return
+	if _canopy_phase=="AVAILABLE":
+		if id!="canopy_entry" or not s.grounded or s.velocity.z>=-.15:return
+		_canopy_phase="RUNNING";_canopy_start=Engine.get_physics_frames();_canopy_start_hops=int(s.hop_count)
+		_canopy_ticks=0;_canopy_distance=0.0;_canopy_markers.append(id)
+		_next="Hanging garden: wide bank or charge hop; lower terrace catches a miss"
+		changed.emit();return
+	if _canopy_phase!="RUNNING" or id in _canopy_markers or s.velocity.z>=-.15:return
+	match id:
+		"canopy_bank":
+			if not "canopy_takeoff" in _canopy_markers and _canopy_route.is_empty():
+				_canopy_markers.append(id);_next="Garden: follow the broad bank to the shared deck"
+		"canopy_takeoff":
+			if not "canopy_bank" in _canopy_markers and _canopy_route.is_empty():
+				_canopy_markers.append(id);_next="Garden: hop to receiver or recover on lower terrace"
+		"canopy_receiver":
+			if "canopy_takeoff" in _canopy_markers and not "canopy_catch" in _canopy_markers and int(s.hop_count)>_canopy_start_hops and _canopy_route.is_empty():
+				_canopy_markers.append(id);_next="Garden: land on receiver and follow it down"
+		"canopy_catch":
+			if "canopy_takeoff" in _canopy_markers and _canopy_route.is_empty():
+				_canopy_markers.append(id);_next="Garden: recover outside and join the final deck"
+		"canopy_rejoin":
+			if "canopy_bank" in _canopy_markers and _canopy_bank_ticks>=CANOPY_MIN_CONTACT_TICKS:_canopy_route="GARDEN_BANK"
+			elif "canopy_receiver" in _canopy_markers and _canopy_receiver_ticks>=CANOPY_MIN_CONTACT_TICKS and not "canopy_catch" in _canopy_markers:_canopy_route="OFFSET_HOP"
+			elif "canopy_catch" in _canopy_markers and _canopy_catch_ticks>=CANOPY_MIN_CONTACT_TICKS:_canopy_route="GARDEN_RECOVERY"
+			if _canopy_route.is_empty():_next="Garden: missing physical branch / retry";changed.emit();return
+			_canopy_markers.append(id);_next="Garden: roll through the final deck"
+		"canopy_exit":
+			if _canopy_route.is_empty() or not "canopy_rejoin" in _canopy_markers or not s.grounded or _canopy_distance<CANOPY_MIN_DISTANCE or _canopy_end_ticks<CANOPY_MIN_CONTACT_TICKS:
+				_next="Garden exit not qualified / retry";changed.emit();return
+			_canopy_markers.append(id);_canopy_phase="FINISHED"
+			_canopy_result={"run_id":_run_id,"route":_canopy_route,"ticks":_canopy_ticks,"distance":_canopy_distance,"markers":_canopy_markers.duplicate(),"hops":int(s.hop_count)-_canopy_start_hops,"contact_ticks":{"bank":_canopy_bank_ticks,"receiver":_canopy_receiver_ticks,"catch":_canopy_catch_ticks,"end":_canopy_end_ticks}}
+			if not _canopy_best.has(_canopy_route) or _canopy_ticks<int(_canopy_best[_canopy_route]):_canopy_best[_canopy_route]=_canopy_ticks
+			_next="Garden complete: "+_canopy_route.capitalize()+" / retry"
+			canopy_finished.emit(_canopy_result.duplicate(true))
 	changed.emit()
 
 func status_snapshot()->Dictionary:
 	return {"version":VERSION,"phase":_phase,"run_id":_run_id,"ticks":_elapsed,"distance":_distance,
 		"markers":_markers.duplicate(),"hint":_next,"result":_result.duplicate(true),"best_ticks":_best.duplicate(true),"spillway":{"phase":_spill_phase,"ticks":_spill_ticks,"distance":_spill_distance,
-		"markers":_spill_markers.duplicate(),"result":_spill_result.duplicate(true),"best_ticks":_spill_best.duplicate(true)}}
+		"markers":_spill_markers.duplicate(),"result":_spill_result.duplicate(true),"best_ticks":_spill_best.duplicate(true)},
+		"canopy":{"phase":_canopy_phase,"ticks":_canopy_ticks,"distance":_canopy_distance,"markers":_canopy_markers.duplicate(),"result":_canopy_result.duplicate(true),"best_ticks":_canopy_best.duplicate(true)}}
