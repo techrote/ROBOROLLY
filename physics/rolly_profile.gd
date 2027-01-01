@@ -22,3 +22,7 @@ const GRIND_GRIP := .055
 const SLIDE_ENTER_SPEED := 1.5
 const SLIDE_EXIT_SPEED := .85
 const GRIND_ALIGNMENT := .85
+
+# Game-only airborne sideways trim: no lift or thrust along the flight.
+const AIR_TRIM_ACCEL := 4.8
+const AIR_TRIM_MIN_SPEED := .8

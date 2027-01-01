@@ -27,6 +27,8 @@ var sliding:=false
 var grinding:=false
 var grind_surface:=""
 var slide_coast:=false
+var air_trim:=Vector3.ZERO
+var air_trim_along:=0.0
 var tyre_material:PhysicsMaterial
 var _was_grounded:=false
 
@@ -46,6 +48,8 @@ func set_slide_intent(held:bool)->void:
 func clear_intent()->void:
 	set_intent(0,0,false,false)
 	slide_intent=false
+	air_trim=Vector3.ZERO
+	air_trim_along=0.0
 	# Focus loss cancels rather than releasing a charged hop.
 	jump_previous=false
 	charge=0.0
@@ -193,6 +197,19 @@ func _physics_process(dt:float)->void:
 	var planar:=Vector3(chassis.linear_velocity.x,0,chassis.linear_velocity.z)
 	var speed:=planar.length()
 	_update_slide(hit,planar)
+	# In flight the ordinary steering input may trim the fictional creature's
+	# arc sideways. Contact, braking and neutral steering cancel trim. The
+	# force is horizontal and perpendicular to actual planar motion, with no
+	# lift or forward thrust; both existing rigid bodies share acceleration.
+	air_trim=Vector3.ZERO
+	air_trim_along=0.0
+	if not grounded and wheel.get_contact_count()==0 and chassis.get_contact_count()==0 and not brake_intent and speed>=Profile.AIR_TRIM_MIN_SPEED and absf(steer_intent)>.01:
+		var travel:=planar/speed
+		var right:=heading.cross(Vector3.UP).normalized()
+		air_trim=(right-travel*right.dot(travel))*steer_intent*Profile.AIR_TRIM_ACCEL
+		air_trim_along=air_trim.dot(travel)
+		chassis.apply_central_force(air_trim*chassis.mass)
+		wheel.apply_central_force(air_trim*wheel.mass)
 	# Look-ahead heading is game intent; the actual physical body follows
 	# only through bounded torques, preserving momentum through turns.
 	var turn_rate:=lerpf(2.6,1.05,clampf(speed/8,0,1))
@@ -246,4 +263,4 @@ func motion_snapshot()->Dictionary:
 		"support_normal":support_normal,"contact_count":wheel.get_contact_count(),"lean":lean,
 		"upright":chassis.global_basis.y.dot(Vector3.UP),"charge":charge,"hop_count":hop_count,
 		"last_hop":last_hop,"landed":landed,"motor":last_motor,"brake":brake_intent,
-		"airborne":not grounded,"slide":sliding,"grind":grinding,"grind_surface":grind_surface,"slide_coast":slide_coast,"tyre_friction":tyre_material.friction}
+		"airborne":not grounded,"air_trim":air_trim,"air_trim_along":air_trim_along,"slide":sliding,"grind":grinding,"grind_surface":grind_surface,"slide_coast":slide_coast,"tyre_friction":tyre_material.friction}
