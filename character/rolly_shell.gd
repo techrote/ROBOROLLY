@@ -15,6 +15,7 @@ var _built:=false
 var _preview:=false
 var _clock:=0.0
 var _blink:=1.0
+var _slide_brace:=0.0
 var _fur_count:=0
 var _stitch_count:=0
 func _ready()->void:_build()
@@ -123,20 +124,25 @@ func set_under_shell_preview(enabled:bool)->void:
 	_build()
 	_preview=enabled;_shell.visible=not enabled;_under.visible=enabled
 func cosmetic_snapshot()->Dictionary:
-	return {"version":VERSION,"regions":region_ids(),"fur_instances":_fur_count,"stitch_instances":_stitch_count,"under_shell_preview":_preview,"blink":_blink}
+	return {"version":VERSION,"regions":region_ids(),"fur_instances":_fur_count,"stitch_instances":_stitch_count,"under_shell_preview":_preview,"blink":_blink,"slide_brace":_slide_brace}
 func _process(dt:float)->void:
 	if not is_instance_valid(_robot):return
 	var s:Dictionary=_robot.motion_snapshot()
 	if s.is_empty():return
 	_clock+=dt
+	# Supported sliding tucks the plush tabs back, following the
+	# character rather than an input key. A brief soft relaxation avoids
+	# twitching across contact seams; no change to the physical slide.
+	var target_brace:=1.0 if s.get("grounded",false) and s.get("slide",false) and not s.get("brake",false) else 0.0
+	_slide_brace=move_toward(_slide_brace,target_brace,maxf(0.0,dt)*(7.0 if target_brace>_slide_brace else 4.0))
 	# Read-only expressive squint on charge, blink and slightly banking tabs.
 	var blink_phase:=fmod(_clock,4.7)
 	var blink:=maxf(.12,absf(blink_phase-4.48)/.15) if blink_phase>4.33 and blink_phase<4.63 else 1.0
-	_blink=clampf(blink*(1.0-.30*float(s.charge)),.10,1.0)
+	_blink=clampf(blink*(1.0-.30*float(s.charge))*(1.0-.13*_slide_brace),.10,1.0)
 	for i in _eyes.size():
 		_eyes[i].scale.y=_blink
 		_pupils[i].position.x=clampf(float(s.lean)*.07,-.018,.018)
 	for i in _ears.size():
 		var sign_:float=-1.0 if i==0 else 1.0
 		_ears[i].rotation.z=-sign_*.25+float(s.lean)*.60
-		_ears[i].rotation.x=clampf(float(s.speed)*.028,0,.22)
+		_ears[i].rotation.x=clampf(float(s.speed)*.028,0,.22)+.32*_slide_brace

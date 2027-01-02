@@ -1,0 +1,5 @@
+# Supported slide expression — 2027-01-02 02:50
+
+The felt character now braces its plush tabs back by an additional 0.32 radians and slightly squints while an actual supported slide is active. Normal speed/lean animation, blinking, charge squint and hidden under-shell preview remain unchanged when not bracing. A smooth asymmetric approach/release is entirely cosmetic, reads actual motion state and never treats a held key alone as slide engagement. Brake removes the target, and the expression relaxes over a quarter second. No mesh, material, collider, mass, joint, pose or motor changes.
+
+Native headless Godot 4.8 / Rapier3D 0.36.2 test: eight of eight. Stationary held slide stayed relaxed; ordinary actual driving at 5.21 m/s retained existing animation; 40 actual supported moving slide ticks reached brace 1, added 0.32 rad tab rotation and eye scale 0.87. Brake first release was 0.933 then reached zero. Same native physical actor and axle, no cosmetic colliders, hidden shell preview unaffected. The fixture explicitly samples cosmetic process from actual native telemetry; no GPU, rendered appearance or human play claim.
