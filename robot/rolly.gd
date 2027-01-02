@@ -221,6 +221,13 @@ func _physics_process(dt:float)->void:
 	# Look-ahead heading is game intent; the actual physical body follows
 	# only through bounded torques, preserving momentum through turns.
 	var turn_rate:=lerpf(2.6,1.05,clampf(speed/8,0,1))
+	# A full yaw-rate demand on the normal tyre at sprint speed can create
+	# a near-sideways chassis even without losing support. Broaden only
+	# supported ordinary rolling arcs; no velocity or force override, and
+	# existing air trim, low-speed pivot, slide/grind and braking stay intact.
+	if grounded and not sliding and not brake_intent and speed>Profile.ROLL_TURN_BLEND_START:
+		var blend:=smoothstep(Profile.ROLL_TURN_BLEND_START,Profile.ROLL_TURN_BLEND_FULL,speed)
+		turn_rate=lerpf(turn_rate,minf(turn_rate,Profile.ROLL_FAST_CURVE_LIMIT/speed),blend)
 	heading=heading.rotated(Vector3.UP,-steer_intent*turn_rate*dt).normalized()
 	var axis:=chassis.global_basis.x.normalized()
 	var relative_rate:float=(wheel.angular_velocity-chassis.angular_velocity).dot(axis)

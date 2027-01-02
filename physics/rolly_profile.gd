@@ -27,3 +27,9 @@ const GRIND_ALIGNMENT := .85
 # Game-only airborne sideways trim: no lift or thrust along the flight.
 const AIR_TRIM_ACCEL := 4.8
 const AIR_TRIM_MIN_SPEED := .8
+
+# Supported ordinary rolling only: blend toward a broader steering arc
+# as momentum rises. Low-speed steering and opt-in slides remain distinct.
+const ROLL_TURN_BLEND_START := 4.0
+const ROLL_TURN_BLEND_FULL := 7.0
+const ROLL_FAST_CURVE_LIMIT := 4.5
