@@ -214,7 +214,10 @@ func _physics_process(dt:float)->void:
 	var space:=get_world_3d().direct_space_state
 	var probe:=PhysicsRayQueryParameters3D.create(wheel.global_position,wheel.global_position+Vector3.DOWN*(Profile.RADIUS+.15),1)
 	var hit:=space.intersect_ray(probe)
-	grounded=not hit.is_empty() and wheel.get_contact_count()>0 and hit.collider in wheel.get_colliding_bodies() and hit.normal.y>.36 and wheel.linear_velocity.y<1.5
+	# Separation is measured along the actual paired support normal, not
+	# world vertical: a fast climbing tyre can have positive vertical speed
+	# while still rolling tangentially on a real static slope.
+	grounded=not hit.is_empty() and wheel.get_contact_count()>0 and hit.collider in wheel.get_colliding_bodies() and hit.normal.y>.36 and wheel.linear_velocity.dot(hit.normal)<1.5
 	support_normal=hit.normal if grounded else Vector3.UP
 	landed=grounded and not _was_grounded
 	_was_grounded=grounded
