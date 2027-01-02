@@ -94,6 +94,17 @@ func _frame(x:float,z:float)->void:
 	_visual_box(self,Vector3(x,6.72,z),Vector3(2.5,.12,.25),palette.amber)
 func _build()->void:
 	_deck("Arrival",Vector3(0,0,10),Vector3(0,0,0),12,"concrete")
+	# Optional pre-course practice slope behind the normal spawn. The
+	# arrival's rear edge connects to an easy, then steeper, graded line
+	# with a broad flat turnaround. No marker, timed stage, or shortcut.
+	_deck("ArrivalPracticeToe",Vector3(0,0,10),Vector3(0,.32,14),10,"concrete")
+	_deck("ArrivalPracticeRise",Vector3(0,.32,14),Vector3(0,1.40,18),10,"teal")
+	_deck("ArrivalPracticeCrest",Vector3(0,1.40,18),Vector3(0,1.70,21),10,"copper")
+	_deck("ArrivalPracticePad",Vector3(0,1.70,21),Vector3(0,1.70,26),10,"concrete")
+	var practice_sign:=Label3D.new();practice_sign.text="PRACTICE SLOPE / RETURN TO ARRIVAL"
+	practice_sign.font_size=55;practice_sign.pixel_size=.011;practice_sign.outline_size=9
+	practice_sign.modulate=Color("#c5e3a2");practice_sign.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	practice_sign.position=Vector3(-4.3,2.5,14);add_child(practice_sign)
 	_deck("Rise",Vector3(0,0,0),Vector3(0,1.4,-8),12,"teal")
 	_deck("Crest",Vector3(0,1.4,-8),Vector3(0,1.4,-14),12,"concrete")
 	# Lower flowing bypass turns around a condensate tank, and is continuous.
