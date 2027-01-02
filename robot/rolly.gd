@@ -261,7 +261,15 @@ func _physics_process(dt:float)->void:
 	else:
 		_grade_brake_memory=0.0
 	if brake_intent or absf(drive_intent)>.01:
-		last_motor=clampf(((0.0 if brake_intent else desired)-relative_rate)*(10.5 if brake_intent else 5.5)+_grade_brake_memory,-Profile.BRAKE_LIMIT if brake_intent else -Profile.MOTOR_LIMIT,Profile.BRAKE_LIMIT if brake_intent else Profile.MOTOR_LIMIT)
+		var motor_cap:=Profile.BRAKE_LIMIT if brake_intent else Profile.MOTOR_LIMIT
+		# Fictional game-feel: an unmistakable opposite drive at rolling
+		# speed uses some of the existing braking effort before driving
+		# the other way. Remain ordinary at low speed and in slide/flight.
+		if grounded and not sliding and not slide_intent and not _regripping and not brake_intent and absf(steer_intent)<.1 and absf(drive_intent)>.8:
+			var opposed:float=-planar.dot(heading)*signf(drive_intent)
+			var commitment:=smoothstep(1.5,5.0,opposed)
+			motor_cap=lerpf(motor_cap,Profile.BRAKE_LIMIT,commitment)
+		last_motor=clampf(((0.0 if brake_intent else desired)-relative_rate)*(10.5 if brake_intent else 5.5)+_grade_brake_memory,-motor_cap,motor_cap)
 	# In a held real slide, matching overspeed freewheels. Braking and
 	# intentional reversal still use the existing bounded axle torque.
 	if sliding and absf(drive_intent)>.01 and last_motor*drive_intent>0.0:
