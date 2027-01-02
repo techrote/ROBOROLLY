@@ -93,14 +93,15 @@ func _precourse_hint(s:Dictionary,c:Dictionary)->String:
 	if not is_instance_valid(_room) or not is_instance_valid(_camera) or not is_instance_valid(_robot) or not is_instance_valid(_robot.wheel):return ""
 	if not _room.has_method("marker_positions") or not _camera.has_method("forward_flat") or not _camera.has_method("right_flat"):return ""
 	if not _room.surfaces.has("ArrivalPracticeToe"):return ""
-	var practice:=false;var entry:=false
+	var practice:=false;var entry:=false;var drum:=false
 	for body:Node3D in _robot.wheel.get_colliding_bodies():
 		if not is_instance_valid(body):continue
 		var id:=str(body.name)
 		if not _room.surfaces.has(id) or _room.surfaces[id]!=body:continue
 		practice=practice or id.begins_with("ArrivalPractice")
 		entry=entry or id=="Arrival"
-	if not practice and not entry:return ""
+		drum=drum or id=="DrumBayFloor"
+	if not practice and not entry and not drum:return ""
 	var markers:Dictionary=_room.marker_positions()
 	var target:Variant=markers.get("arrival")
 	var position:Variant=s.get("position")
@@ -109,6 +110,14 @@ func _precourse_hint(s:Dictionary,c:Dictionary)->String:
 	var basis:=_room.global_basis.inverse()
 	var forward:Vector3=basis*_camera.forward_flat()
 	var right:Vector3=basis*_camera.right_flat()
+	# The toy bay is not a scored branch. Only the clear open painted
+	# side lane gives a direct west exit cue; the retained guide beams
+	# and drum track should not receive a misleading through-wall arrow.
+	if drum:
+		if local.x<8.1:
+			var exit:=Turnback.direction_text(Vector3.LEFT,forward,right)
+			if not exit.is_empty():return "UNTIMED DRUM | Exit lane: "+exit.capitalize()
+		return "UNTIMED DRUM | Return via open side lane"
 	var start:=Turnback.direction_text(target-local,forward,right)
 	if start.is_empty():return ""
 	if practice:return "UNTIMED SLOPE | Return to start: "+start.capitalize()
