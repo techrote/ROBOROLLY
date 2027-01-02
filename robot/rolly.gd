@@ -16,6 +16,7 @@ var charge:=0.0
 var _hop_support_loss:=0.0
 var hop_count:=0
 var last_motor:=0.0
+var _grade_brake_memory:=0.0
 var last_hop:=Vector3.ZERO
 var drive_intent:=0.0
 var steer_intent:=0.0
@@ -252,8 +253,15 @@ func _physics_process(dt:float)->void:
 	var relative_rate:float=(wheel.angular_velocity-chassis.angular_velocity).dot(axis)
 	var desired:=-(Profile.DRIVE_RATE if drive_intent>=0 else Profile.REVERSE_RATE)*drive_intent
 	last_motor=0.0
+	# Fictional game brake: supported slope creep keeps accumulating the
+	# same axle braking effort, while flat, flight and released brake use
+	# the original response. No new force or frozen body transform.
+	if brake_intent and grounded and support_normal.y<.985:
+		_grade_brake_memory=clampf(_grade_brake_memory-relative_rate*8.0*dt,-45.0,45.0)
+	else:
+		_grade_brake_memory=0.0
 	if brake_intent or absf(drive_intent)>.01:
-		last_motor=clampf(((0.0 if brake_intent else desired)-relative_rate)*(10.5 if brake_intent else 5.5),-Profile.BRAKE_LIMIT if brake_intent else -Profile.MOTOR_LIMIT,Profile.BRAKE_LIMIT if brake_intent else Profile.MOTOR_LIMIT)
+		last_motor=clampf(((0.0 if brake_intent else desired)-relative_rate)*(10.5 if brake_intent else 5.5)+_grade_brake_memory,-Profile.BRAKE_LIMIT if brake_intent else -Profile.MOTOR_LIMIT,Profile.BRAKE_LIMIT if brake_intent else Profile.MOTOR_LIMIT)
 	# In a held real slide, matching overspeed freewheels. Braking and
 	# intentional reversal still use the existing bounded axle torque.
 	if sliding and absf(drive_intent)>.01 and last_motor*drive_intent>0.0:
