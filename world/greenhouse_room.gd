@@ -24,6 +24,7 @@ func _ready()->void:
 	preload("res://world/condensate_spillway.gd").new().build(self)
 	preload("res://world/hanging_garden.gd").new().build(self)
 	preload("res://world/turnback_bowl.gd").new().build(self)
+	preload("res://world/drum_bay.gd").new().build(self)
 func _visual_box(parent:Node3D,pos:Vector3,size:Vector3,mat:Material)->MeshInstance3D:
 	var m:=BoxMesh.new();m.size=size
 	var mesh:=MeshInstance3D.new();mesh.mesh=m;mesh.position=pos;mesh.material_override=mat
