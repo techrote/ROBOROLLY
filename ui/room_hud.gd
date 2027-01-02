@@ -10,6 +10,7 @@ var _motion:Label
 var _spillway:Label
 var _canopy:Label
 var _turnback:Label
+var _practice:Label
 var _turnback_kind:=""
 var _turnback_bearing:=""
 var _room:Node3D
@@ -36,6 +37,7 @@ func _ready()->void:
 	_spillway=Label.new();_spillway.add_theme_color_override("font_color",Color("#b9e6d0"));stack.add_child(_spillway)
 	_canopy=Label.new();_canopy.add_theme_color_override("font_color",Color("#f0d7a2"));stack.add_child(_canopy)
 	_turnback=Label.new();_turnback.add_theme_color_override("font_color",Color("#b9e3d1"));stack.add_child(_turnback)
+	_practice=Label.new();_practice.add_theme_color_override("font_color",Color("#f0d7a2"));stack.add_child(_practice)
 	_controls=Label.new()
 	_controls.text="WASD move  |  Space hold/release hop  |  Shift brake\nHold C / pad X slide & grind  |  RMB orbit  |  Wheel zoom  |  F recenter  |  R retry"
 	_controls.add_theme_font_size_override("font_size",14)
@@ -78,6 +80,9 @@ func refresh()->void:
 		_spillway.text="SPILLWAY INVALID  |  %.2fs\n%s" % [float(spill.get("ticks",0))/hz,hint]
 	_refresh_canopy(c,spill_phase,hint,hz)
 	_refresh_turnback(s)
+	var practice:Dictionary=c.get("practice",{})
+	_practice.text="UNRANKED GARDEN PRACTICE | P / pad Back restart | R / Start full retry" if practice.get("active",false) else ("GARDEN PRACTICE AVAILABLE | P / pad Back" if practice.get("available",false) else "")
+	_practice.visible=not _practice.text.is_empty()
 	_charge.value=clampf(float(s.get("charge",0.0)),0.0,1.0)
 func _refresh_canopy(c:Dictionary,spill_phase:String,hint:String,hz:float)->void:
 	# Read the independent earned stage. A previously set PB is not a new
@@ -127,5 +132,5 @@ func _refresh_turnback(s:Dictionary)->void:
 	_turnback_kind=str(guide.get("kind",""));_turnback_bearing=str(guide.get("bearing",""))
 func _process(_dt:float)->void:refresh()
 func display_snapshot()->Dictionary:
-	return {"headline":_main.text,"detail":_detail.text,"charge":_charge.value,"controls":_controls.text,"motion":_motion.text,"spillway":_spillway.text,"spillway_visible":_spillway.visible,"canopy":_canopy.text,"canopy_visible":_canopy.visible,"turnback":_turnback.text,"turnback_visible":_turnback.visible,"turnback_kind":_turnback_kind,"turnback_bearing":_turnback_bearing}
+	return {"headline":_main.text,"detail":_detail.text,"charge":_charge.value,"controls":_controls.text,"motion":_motion.text,"spillway":_spillway.text,"spillway_visible":_spillway.visible,"canopy":_canopy.text,"canopy_visible":_canopy.visible,"turnback":_turnback.text,"turnback_visible":_turnback.visible,"turnback_kind":_turnback_kind,"turnback_bearing":_turnback_bearing,"practice":_practice.text,"practice_visible":_practice.visible}
 

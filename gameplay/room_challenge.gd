@@ -7,6 +7,7 @@ signal finished(receipt:Dictionary)
 signal restart_requested(token:int)
 signal spillway_finished(receipt:Dictionary)
 signal canopy_finished(receipt:Dictionary)
+signal practice_restart_requested(token:int)
 const VERSION:=1
 const MIN_ROUTE_DISTANCE:=35.0
 const MAX_SAMPLE_STEP:=2.0
@@ -68,6 +69,9 @@ var _canopy_end_ticks:=0
 var _canopy_route:=""
 var _canopy_result:Dictionary={}
 var _canopy_best:Dictionary={}
+# Practice is explicitly not another timed or ranked stage.
+var _practice_active:=false
+var _practice_token:=0
 
 
 func _valid_pair(room:Node,robot:Node)->bool:
@@ -83,6 +87,7 @@ func _reset_for_actor(room:Node,robot:Node)->void:
 	_room.bind_actor(_robot.chassis)
 	_room.marker_crossed.connect(_on_marker)
 	_run_id+=1;_phase="ARMED";_next="Roll through arrival"
+	_practice_active=false;_practice_token=0
 	_elapsed=0;_distance=0;_start_tick=0
 	_markers.clear();_result.clear()
 	_crest=false;_launch=false;_received=false;_catch=false;_escape=false;_gutter=false
@@ -103,7 +108,7 @@ func bind(room:Node,robot:Node)->bool:
 	_reset_for_actor(room,robot)
 	return true
 func request_retry()->int:
-	if _phase in ["UNBOUND","RESTART_PENDING"]:return 0
+	if _phase in ["UNBOUND","RESTART_PENDING"] or _practice_token!=0:return 0
 	_token+=1;_phase="RESTART_PENDING";_next="Restart requested"
 	restart_requested.emit(_token);changed.emit()
 	return _token
@@ -114,12 +119,41 @@ func accept_restart(token:int,room:Node,robot:Node)->bool:
 	_reset_for_actor(room,robot)
 	return true
 
+# Only the complete three genuine results of the current earned run can
+# unlock the optional practice checkpoint. PBs alone never unlock it.
+func _practice_eligible()->bool:
+	return _phase=="FINISHED" and _spill_phase=="FINISHED" and _canopy_phase=="FINISHED" and int(_result.get("run_id",-1))==_run_id and int(_spill_result.get("run_id",-1))==_run_id and int(_canopy_result.get("run_id",-1))==_run_id and int(_result.get("ticks",0))>0 and int(_spill_result.get("ticks",0))>0 and int(_canopy_result.get("ticks",0))>0
+func _practice_spawn()->Variant:
+	if not _practice_eligible() or not is_instance_valid(_room) or not _room is Node3D or not _room.has_method("marker_positions"):return null
+	var markers:Dictionary=_room.marker_positions()
+	var point:Variant=markers.get("canopy_exit")
+	if not point is Vector3 or not point.is_finite() or not markers.has("turnback_entry") or not _room.surfaces.has("CanopyEnd") or not is_instance_valid(_room.surfaces["CanopyEnd"]):return null
+	return Transform3D(_room.global_basis.orthonormalized(),_room.to_global(point))
+func request_practice_retry()->int:
+	if _practice_token!=0 or _practice_spawn()==null:return 0
+	_token+=1;_practice_token=_token
+	practice_restart_requested.emit(_practice_token);changed.emit()
+	return _practice_token
+func practice_spawn_transform(token:int)->Variant:
+	return _practice_spawn() if token!=0 and token==_practice_token else null
+func cancel_practice_retry(token:int)->bool:
+	if token==0 or token!=_practice_token:return false
+	_practice_token=0;changed.emit();return true
+func accept_practice_restart(token:int,room:Node,robot:Node)->bool:
+	var expected:Variant=practice_spawn_transform(token)
+	if expected==null or room!=_room or not _valid_pair(room,robot) or robot==_robot:return false
+	if robot.chassis.global_position.distance_to(expected.origin)>.7 or robot.wheel.global_position.distance_to(expected.origin)>.7:return false
+	_robot=robot;_room.bind_actor(_robot.chassis)
+	_previous=_robot.chassis.global_position;_have_previous=true
+	_practice_active=true;_practice_token=0
+	changed.emit();return true
+
 func _valid_snapshot(s:Dictionary)->bool:
 	return s.has("position") and s.position is Vector3 and s.position.is_finite() and s.has("velocity") and s.velocity is Vector3 and s.velocity.is_finite()
 func _invalidate(reason:String)->void:
 	_phase="INVALID";_next=reason;changed.emit()
 func _sample()->void:
-	if not is_instance_valid(_robot):return
+	if _practice_active or _practice_token!=0 or not is_instance_valid(_robot):return
 	var s:Dictionary=_robot.motion_snapshot()
 	if not _valid_snapshot(s):
 		if _phase=="RUNNING":_invalidate("Invalid actor sample / retry")
@@ -157,7 +191,7 @@ func _physics_process(_dt:float)->void:
 	_sample()
 
 func _on_marker(id:String,p:Vector3)->void:
-	if _phase not in ["ARMED","RUNNING","FINISHED"] or not is_instance_valid(_robot):return
+	if _practice_active or _practice_token!=0 or _phase not in ["ARMED","RUNNING","FINISHED"] or not is_instance_valid(_robot):return
 	var s:Dictionary=_robot.motion_snapshot()
 	if not _valid_snapshot(s) or not p.is_finite() or p.distance_to(s.position)>.4:return
 	# Sample before marker processing to catch a same-frame large relocation.
@@ -322,6 +356,6 @@ func _canopy_marker(id:String,s:Dictionary)->void:
 
 func status_snapshot()->Dictionary:
 	return {"version":VERSION,"phase":_phase,"run_id":_run_id,"ticks":_elapsed,"distance":_distance,
-		"markers":_markers.duplicate(),"hint":_next,"result":_result.duplicate(true),"best_ticks":_best.duplicate(true),"spillway":{"phase":_spill_phase,"ticks":_spill_ticks,"distance":_spill_distance,
+		"practice":{"available":_practice_eligible(),"active":_practice_active,"pending":_practice_token!=0},"markers":_markers.duplicate(),"hint":_next,"result":_result.duplicate(true),"best_ticks":_best.duplicate(true),"spillway":{"phase":_spill_phase,"ticks":_spill_ticks,"distance":_spill_distance,
 		"markers":_spill_markers.duplicate(),"result":_spill_result.duplicate(true),"best_ticks":_spill_best.duplicate(true)},
 		"canopy":{"phase":_canopy_phase,"ticks":_canopy_ticks,"distance":_canopy_distance,"markers":_canopy_markers.duplicate(),"result":_canopy_result.duplicate(true),"best_ticks":_canopy_best.duplicate(true)}}

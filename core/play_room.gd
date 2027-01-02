@@ -42,11 +42,12 @@ func _ready()->void:
 	if not challenge.bind(room,robot):
 		push_error("ROBOROLLY: challenge admission failed");return
 	challenge.restart_requested.connect(_queue_retry)
+	challenge.practice_restart_requested.connect(_queue_practice_retry)
 	ready_ok=_bind_view()
 	controls.set_enabled(ready_ok)
-func _create_robot()->Node3D:
+func _create_robot(practice_spawn:Variant=null)->Node3D:
 	var a=Robot.instantiate()
-	a.transform=room.spawn_transform()
+	a.transform=room.spawn_transform() if practice_spawn==null else global_transform.affine_inverse()*practice_spawn
 	add_child(a,true)
 	return a
 func _bind_view()->bool:
@@ -79,3 +80,25 @@ func _restart(token:int)->void:
 	_pending=0
 	controls.set_enabled(ready_ok)
 
+
+
+func _queue_practice_retry(token:int)->void:
+	if _pending!=0:return
+	_pending=token
+	controls.set_enabled(false)
+	_restart_practice.call_deferred(token)
+func _restart_practice(token:int)->void:
+	if token!=_pending:return
+	var spawn:Variant=challenge.practice_spawn_transform(token)
+	if spawn==null:
+		challenge.cancel_practice_retry(token);_pending=0;controls.set_enabled(ready_ok);return
+	var old:=robot
+	var candidate:=_create_robot(spawn)
+	if not challenge.accept_practice_restart(token,room,candidate):
+		remove_child(candidate);candidate.queue_free()
+		challenge.cancel_practice_retry(token);_pending=0;controls.set_enabled(ready_ok);return
+	remove_child(old);old.queue_free()
+	robot=candidate
+	ready_ok=_bind_view()
+	_pending=0
+	controls.set_enabled(ready_ok)

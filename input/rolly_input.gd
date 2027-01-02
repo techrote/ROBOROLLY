@@ -39,6 +39,7 @@ func _input(event:InputEvent)->void:
 		elif event.pressed and not event.echo:
 			if key==KEY_F:_camera.recenter()
 			if key==KEY_R:_retry()
+			if key==KEY_P and is_instance_valid(_challenge) and _challenge.has_method("request_practice_retry"):_challenge.request_practice_retry()
 	elif event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_RIGHT:_orbiting=event.pressed
 		if event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:_camera.zoom(-.45)
@@ -55,6 +56,7 @@ func _input(event:InputEvent)->void:
 		if event.pressed and not was:
 			if event.button_index==JOY_BUTTON_Y:_camera.recenter()
 			if event.button_index==JOY_BUTTON_START:_retry()
+			if event.button_index==JOY_BUTTON_BACK and is_instance_valid(_challenge) and _challenge.has_method("request_practice_retry"):_challenge.request_practice_retry()
 func _key(a:int,b:int=0)->float:
 	return 1.0 if _keys.get(a,false) or (b!=0 and _keys.get(b,false)) else 0.0
 func _axis(a:int)->float:
