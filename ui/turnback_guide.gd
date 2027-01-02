@@ -43,6 +43,16 @@ static func suggest(p:Vector3,grounded:bool,surfaces:Array[String],markers:Dicti
 		detail="Choose high rim or low apron" if inner and outer else "Lower recovery / keep drive uphill" if inner else "Sweep around the bank / inside recovery"
 		var r:=p-Vector3(Bowl.CENTRE.x,p.y,Bowl.CENTRE.y)
 		direction=Vector3(-r.z,0.,r.x)
+	# The optional left roller strip is physically separated from the main
+	# deck at its crests. Do not suggest an early diagonal across that
+	# height/gap. Only the final matching-grade section meets x=-4.5.
+	elif _prefix(surfaces,"TurnbackEntryRoller"):
+		if p.z<=-136.9:
+			kind="ROLLER MERGE";detail="Steer inward / rejoin wide entry"
+			direction=Vector3.RIGHT+Vector3.FORWARD
+		else:
+			kind="ROLLER LINE";detail="Rhythm over crests / keep rolling"
+			direction=Vector3.FORWARD
 	elif _prefix(surfaces,"TurnbackEntry"):
 		kind="CHOICE";detail="Outer high sweep or lower inside"
 		direction=Vector3.FORWARD
