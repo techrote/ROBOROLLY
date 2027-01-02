@@ -28,6 +28,15 @@ static func suggest(p:Vector3,grounded:bool,surfaces:Array[String],markers:Dicti
 		var r:=p-Vector3(13.5,p.y,-133.);direction=Vector3(-r.z,0.,r.x)
 	elif _prefix(surfaces,"TurnbackExitMerge"):
 		kind="RETURN";detail="Climb the return deck";direction=Vector3.BACK
+	# The outer shoulder is a separate native support, despite sharing
+	# the rim family prefix. Aim diagonally inward along the camber to
+	# rejoin the rim, not farther around the exposed outside edge. Return
+	# junctions above retain priority if support overlaps.
+	elif _prefix(surfaces,"TurnbackRimRunoff"):
+		kind="OUTER RUNOFF";detail="Steer inward / rejoin high rim"
+		var radial:=Vector3(p.x-Bowl.CENTRE.x,0.,p.z-Bowl.CENTRE.y).normalized()
+		var tangent:=Vector3(-radial.z,0.,radial.x)
+		direction=tangent*.65-radial
 	elif _prefix(surfaces,"TurnbackApron") or _prefix(surfaces,"TurnbackRim"):
 		var inner:=_prefix(surfaces,"TurnbackApron");var outer:=_prefix(surfaces,"TurnbackRim")
 		kind="SEAM" if inner and outer else "LOW APRON" if inner else "HIGH RIM"
