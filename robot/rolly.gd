@@ -28,6 +28,7 @@ var sliding:=false
 var grinding:=false
 var grind_surface:=""
 var slide_coast:=false
+var _regripping:=false
 var air_trim:=Vector3.ZERO
 var air_trim_along:=0.0
 var tyre_material:PhysicsMaterial
@@ -169,7 +170,8 @@ func _build()->void:
 	axle.exclude_nodes_from_collision=true
 	axle.set_flag(HingeJoint3D.FLAG_ENABLE_MOTOR,false)
 
-func _update_slide(hit:Dictionary,planar:Vector3)->void:
+func _update_slide(hit:Dictionary,planar:Vector3,dt:float)->void:
+	var was_sliding:=sliding
 	var threshold:=Profile.SLIDE_EXIT_SPEED if sliding else Profile.SLIDE_ENTER_SPEED
 	sliding=slide_intent and grounded and not brake_intent and planar.length()>=threshold
 	grinding=false
@@ -190,6 +192,20 @@ func _update_slide(hit:Dictionary,planar:Vector3)->void:
 				grinding=true
 				grind_surface=surface_id
 	var friction:=Profile.GRIND_GRIP if grinding else Profile.SLIDE_GRIP if sliding else Profile.ROLL_GRIP
+	# A broad fast slide can leave the tyre almost sideways to its actual
+	# travel. Abrupt full grip then catches the native wheel and tips the
+	# chassis. Ramp back only on real support and meaningful lateral motion;
+	# ordinary straight/slow release, air and renewed slide remain exact.
+	var side:=absf(planar.dot(chassis.global_basis.x.normalized()))
+	if sliding or not grounded:
+		_regripping=false
+	elif was_sliding:
+		_regripping=planar.length()>4.0 and side>2.5
+	if _regripping:
+		var blend:=smoothstep(1.0,5.0,side)
+		var target:=lerpf(Profile.ROLL_GRIP,.25,blend)
+		friction=move_toward(tyre_material.friction,target,dt*1.7)
+		if is_equal_approx(friction,Profile.ROLL_GRIP):_regripping=false
 	if not is_equal_approx(tyre_material.friction,friction):
 		tyre_material.friction=friction
 
@@ -204,7 +220,7 @@ func _physics_process(dt:float)->void:
 	_was_grounded=grounded
 	var planar:=Vector3(chassis.linear_velocity.x,0,chassis.linear_velocity.z)
 	var speed:=planar.length()
-	_update_slide(hit,planar)
+	_update_slide(hit,planar,dt)
 	# In flight the ordinary steering input may trim the fictional creature's
 	# arc sideways. Contact, braking and neutral steering cancel trim. The
 	# force is horizontal and perpendicular to actual planar motion, with no
