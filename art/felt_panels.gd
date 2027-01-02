@@ -72,3 +72,41 @@ static func fur_transforms()->Dictionary:
 		var basis:=Basis(across,up,z).scaled(Vector3(.85,length_scale,.85))
 		groups[id].append({"transform":Transform3D(basis,point(d)+n*.014),"shade":rng.randf_range(.82,1.0)})
 	return groups
+
+# Real neighbouring panel edges use the same region classification and
+# ellipsoid samples as the intact shell mesh. Each dashed thread belongs
+# to exactly one cosmetic region, never to a collider or damage simulation.
+static func _cell_region(lat:int,lon:int)->String:
+	var a:=direction(lat,lon);var b:=direction(lat+1,lon)
+	var c:=direction(lat,lon+1);var d:=direction(lat+1,lon+1)
+	return region((a+b+c+d).normalized())
+static func _stitch(groups:Dictionary,owner:String,other:String,a:Vector3,b:Vector3,edge_id:String)->void:
+	if owner==other:return
+	var edge:=point(b)-point(a)
+	if edge.length_squared()<1e-8:return
+	var d:Vector3=(a+b).normalized()
+	var n:=normal(d)
+	var tangent:Vector3=(edge-n*edge.dot(n)).normalized()
+	if tangent.length_squared()<.5:return
+	var cross_:Vector3=n.cross(tangent).normalized()
+	# Small diagonal stitch across the boundary, raised above the analytic
+	# panel surface. The stitch length follows bounded tessellation spacing.
+	var axis:Vector3=(cross_+tangent*.28).normalized()
+	var x:Vector3=axis.cross(n).normalized()
+	var length_scale:=clampf(edge.length()/.047,.60,1.0)
+	var basis:=Basis(x,axis*length_scale,n)
+	groups[owner].append({"edge":edge_id,"other":other,"surface":point(d),"normal":n,"transform":Transform3D(basis,point(d)+n*.008)})
+static func seam_stitches()->Dictionary:
+	var groups:Dictionary={}
+	for id in IDS:groups[id]=[]
+	for lat in 24:
+		for lon in 48:
+			var id:=_cell_region(lat,lon)
+			if lat<23:
+				_stitch(groups,id,_cell_region(lat+1,lon),direction(lat+1,lon),direction(lat+1,lon+1),"lat:%d:%d"%[lat,lon])
+			_stitch(groups,id,_cell_region(lat,(lon+1)%48),direction(lat,lon+1),direction(lat+1,lon+1),"lon:%d:%d"%[lat,lon])
+	return groups
+static func stitch_mesh()->Mesh:
+	var mesh:=CapsuleMesh.new()
+	mesh.radius=.0037;mesh.height=.032;mesh.radial_segments=6;mesh.rings=3
+	return mesh

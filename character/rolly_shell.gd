@@ -16,6 +16,7 @@ var _preview:=false
 var _clock:=0.0
 var _blink:=1.0
 var _fur_count:=0
+var _stitch_count:=0
 func _ready()->void:_build()
 func region_ids()->PackedStringArray:return PackedStringArray(Felt.IDS)
 func _mat(c:Color,metal:=0.0,emission:=0.0)->StandardMaterial3D:
@@ -38,6 +39,8 @@ func _build()->void:
 	var colors:Dictionary={"crown":Color("#8d9c58"),"face":Color("#534d3d"),"left":Color("#a6a35e"),"right":Color("#929b62"),"back":Color("#69816b"),"bib":Color("#ddbd80")}
 	var panels:Dictionary=Felt.make_panels()
 	var groups:Dictionary=Felt.fur_transforms()
+	var seams:Dictionary=Felt.seam_stitches()
+	var thread_mesh:=Felt.stitch_mesh()
 	for id in Felt.IDS:
 		var region:=Node3D.new();region.name="ShellRegion_"+id;region.set_meta("region_id",id)
 		_shell.add_child(region);_regions[id]=region
@@ -52,6 +55,15 @@ func _build()->void:
 			var tuft:=MultiMeshInstance3D.new();tuft.name="FeltTufts";tuft.multimesh=mm
 			var fur_mat:=_mat(colors[id]);fur_mat.vertex_color_use_as_albedo=true;tuft.material_override=fur_mat
 			region.add_child(tuft);_fur_count+=entries.size()
+		var stitches:Array=seams[id]
+		if not stitches.is_empty():
+			var thread:=MultiMesh.new();thread.transform_format=MultiMesh.TRANSFORM_3D;thread.mesh=thread_mesh;thread.instance_count=stitches.size()
+			for i in stitches.size():thread.set_instance_transform(i,stitches[i].transform)
+			var seam:=MultiMeshInstance3D.new();seam.name="FeltStitches";seam.multimesh=thread
+			# Original warm thread accents on the dark mask; muted umber
+			# elsewhere. No noise texture, protected art or expensive hair.
+			seam.material_override=_mat(Color("#cbb794") if id=="face" else Color("#635c42"))
+			region.add_child(seam);_stitch_count+=stitches.size()
 	var eye_base:=_mat(Color("#222e2e"),.28)
 	var iris:=_mat(Color("#ffcd77"),.05,1.1)
 	var pupil_mat:=_mat(Color("#293233"),.05)
@@ -111,7 +123,7 @@ func set_under_shell_preview(enabled:bool)->void:
 	_build()
 	_preview=enabled;_shell.visible=not enabled;_under.visible=enabled
 func cosmetic_snapshot()->Dictionary:
-	return {"version":VERSION,"regions":region_ids(),"fur_instances":_fur_count,"under_shell_preview":_preview,"blink":_blink}
+	return {"version":VERSION,"regions":region_ids(),"fur_instances":_fur_count,"stitch_instances":_stitch_count,"under_shell_preview":_preview,"blink":_blink}
 func _process(dt:float)->void:
 	if not is_instance_valid(_robot):return
 	var s:Dictionary=_robot.motion_snapshot()
