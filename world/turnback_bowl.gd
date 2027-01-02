@@ -37,6 +37,28 @@ func _strip(room:Node3D,id:String,a:Array[Vector3],b:Array[Vector3],left:int,rig
 	room.surfaces[id]=body
 func build(room:Node3D)->void:
 	room._deck("TurnbackEntry",Vector3(1.5,-7.4,-128),Vector3(1.5,-8.4,-140),12.0,"concrete")
+	# A connected optional rhythm line beside the ordinary entry. Two
+	# broad low rollers let the player practice crest timing/coast before
+	# merging back onto the main entry at matching grade. Shared vertices
+	# use the same native mesh/collider prism helper as the bowl.
+	# At the merge, the inner edge meets the existing entry's actual
+	# left edge at x=-4.5 and the same grade, without overlapping floors.
+	var roller_points:Array[Vector2]=[
+		Vector2(-128,-7.4),Vector2(-129.2,-7.25),Vector2(-130.4,-7.19),
+		Vector2(-131.7,-7.50),Vector2(-132.7,-7.70),Vector2(-133.65,-7.58),
+		Vector2(-134.5,-7.50),Vector2(-135.8,-7.82),Vector2(-136.9,-7.4-(136.9-128.)/12.),
+		Vector2(-138.2,-8.25),Vector2(-139.5,-7.4-(139.5-128.)/12.)]
+	for i in roller_points.size()-1:
+		var a:Array[Vector3]=[Vector3(-7.475,roller_points[i].y,roller_points[i].x),Vector3(-4.5 if i>=8 else -4.725,roller_points[i].y,roller_points[i].x)]
+		var b:Array[Vector3]=[Vector3(-7.475,roller_points[i+1].y,roller_points[i+1].x),Vector3(-4.5 if i+1>=8 else -4.725,roller_points[i+1].y,roller_points[i+1].x)]
+		var id:="TurnbackEntryRoller%02d"%i
+		_strip(room,id,a,b,0,1,"copper")
+		var lift:=Vector3.UP*.025
+		var aa:=a[0].lerp(a[1],.06)+lift;var ab:=a[0].lerp(a[1],.11)+lift
+		var ba:=b[0].lerp(b[1],.06)+lift;var bb:=b[0].lerp(b[1],.11)+lift
+		var stripe:Array[Vector3]=[aa,ab,ba,ab,bb,ba]
+		room._mesh(room.surfaces[id],stripe,room.palette.green)
+
 	for i in SEGMENTS:
 		var a:=_ring(i);var b:=_ring(i+1)
 		_strip(room,"TurnbackApron%02d"%i,a,b,0,1,"dark")
