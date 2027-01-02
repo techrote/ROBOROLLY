@@ -14,6 +14,15 @@ func _ring(i:int)->Array[Vector3]:
 	var seam:=CENTRE+radial*7.
 	var inner:=CENTRE+radial*3.8
 	return [Vector3(inner.x,y-bank-.4*ease,inner.y),Vector3(seam.x,y-bank,seam.y),Vector3(outer.x,y+bank,outer.y)]
+# An outer shoulder climbs gently off the original rim. Taper it
+# near the entry and return junctions; inner point is the exact original
+# rim vertex, not a second overlapping floor or invisible bumper.
+func _runoff(i:int)->Array[Vector3]:
+	var edge:=_ring(i)[2]
+	var radial:=Vector3(edge.x-CENTRE.x,0,edge.z-CENTRE.y).normalized()
+	var ease:=sin(PI*float(i)/float(SEGMENTS))
+	var width:=.35+3.40*ease
+	return [edge,edge+radial*width+Vector3.UP*(.22*width)]
 func _strip(room:Node3D,id:String,a:Array[Vector3],b:Array[Vector3],left:int,right:int,material:String)->void:
 	var body:=StaticBody3D.new();body.name=id;body.collision_layer=1;body.collision_mask=0;room.add_child(body)
 	room._prism(body,a[left],a[right],b[left]);room._prism(body,a[right],b[right],b[left])
@@ -32,6 +41,7 @@ func build(room:Node3D)->void:
 		var a:=_ring(i);var b:=_ring(i+1)
 		_strip(room,"TurnbackApron%02d"%i,a,b,0,1,"dark")
 		_strip(room,"TurnbackRim%02d"%i,a,b,1,2,"teal")
+		_strip(room,"TurnbackRimRunoff%02d"%i,_runoff(i),_runoff(i+1),0,1,"dark")
 	room._deck("TurnbackExitMerge",Vector3(18.5,-8.6,-140),Vector3(18.5,-8.2,-133),10.3,"concrete")
 	var centres:Array[Vector3]=[];var banks:Array[float]=[]
 	for i in range(7):
@@ -48,7 +58,7 @@ func build(room:Node3D)->void:
 	# Decorative water channels and supports are entirely outside the
 	# actual swept surface. The banking and apron stay exposed.
 	for i in range(0,SEGMENTS+1,2):
-		var edge:=_ring(i)[2]
+		var edge:=_runoff(i)[1]
 		var radial:=Vector3(edge.x-CENTRE.x,0,edge.z-CENTRE.y).normalized()
 		var p:=edge+radial*.8
 		room._visual_box(room,p+Vector3.DOWN*1.6,Vector3(.48,3.3,.48),room.palette.dark)
