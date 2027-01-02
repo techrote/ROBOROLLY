@@ -60,6 +60,8 @@ func refresh()->void:
 	var spill:Dictionary=c.get("spillway",{})
 	var spill_phase:String=str(spill.get("phase","LOCKED"))
 	var hint:String=str(c.get("hint","Ready"))
+	var arrival_hint:=_precourse_hint(s,c)
+	if not arrival_hint.is_empty():hint=arrival_hint
 	# The first earned receipt remains visible and timed independently.
 	_detail.text="%s  |  %.1f m/s%s" % ["Greenhouse complete" if c.get("phase")=="FINISHED" and spill_phase!="LOCKED" else hint,float(s.get("speed",0.0)),suffix]
 	_motion.text="GRIND" if s.get("grind",false) else "SLIDE" if s.get("slide",false) else "AIRBORNE" if s.get("airborne",false) else "ROLL"
@@ -84,6 +86,37 @@ func refresh()->void:
 	_practice.text="UNRANKED GARDEN PRACTICE | P / pad Back restart | R / Start full retry" if practice.get("active",false) else ("GARDEN PRACTICE AVAILABLE | P / pad Back" if practice.get("available",false) else "")
 	_practice.visible=not _practice.text.is_empty()
 	_charge.value=clampf(float(s.get("charge",0.0)),0.0,1.0)
+# Untimed rear slope discovery only before the real arrival event. Actual
+# room-owned support and camera direction, not a new practice state/receipt.
+func _precourse_hint(s:Dictionary,c:Dictionary)->String:
+	if c.get("phase")!="ARMED" or not s.get("grounded",false):return ""
+	if not is_instance_valid(_room) or not is_instance_valid(_camera) or not is_instance_valid(_robot) or not is_instance_valid(_robot.wheel):return ""
+	if not _room.has_method("marker_positions") or not _camera.has_method("forward_flat") or not _camera.has_method("right_flat"):return ""
+	if not _room.surfaces.has("ArrivalPracticeToe"):return ""
+	var practice:=false;var entry:=false
+	for body:Node3D in _robot.wheel.get_colliding_bodies():
+		if not is_instance_valid(body):continue
+		var id:=str(body.name)
+		if not _room.surfaces.has(id) or _room.surfaces[id]!=body:continue
+		practice=practice or id.begins_with("ArrivalPractice")
+		entry=entry or id=="Arrival"
+	if not practice and not entry:return ""
+	var markers:Dictionary=_room.marker_positions()
+	var target:Variant=markers.get("arrival")
+	var position:Variant=s.get("position")
+	if not target is Vector3 or not position is Vector3 or not target.is_finite() or not position.is_finite():return ""
+	var local:=_room.to_local(position)
+	var basis:=_room.global_basis.inverse()
+	var forward:Vector3=basis*_camera.forward_flat()
+	var right:Vector3=basis*_camera.right_flat()
+	var start:=Turnback.direction_text(target-local,forward,right)
+	if start.is_empty():return ""
+	if practice:return "UNTIMED SLOPE | Return to start: "+start.capitalize()
+	var toe:Node3D=_room.surfaces["ArrivalPracticeToe"]
+	if not is_instance_valid(toe):return ""
+	var rear:=Turnback.direction_text(_room.to_local(toe.global_position)-local,forward,right)
+	if rear.is_empty():return ""
+	return "Practice slope: "+rear.capitalize()+" | Start: "+start.capitalize()
 func _refresh_canopy(c:Dictionary,spill_phase:String,hint:String,hz:float)->void:
 	# Read the independent earned stage. A previously set PB is not a new
 	# award, and a locked/unearned fresh actor cannot show a stale result.

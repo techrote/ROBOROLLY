@@ -1,0 +1,5 @@
+# Pre-course practice discovery — 2027-01-02 04:00
+
+Normal fresh arrival HUD now offers camera-relative bearings toward the actual rear practice toe and existing start marker. Actual supported practice terrain gives an explicit untimed return-to-start bearing. This changes only the existing detail hint, avoiding a new badge, mode, score, or earned Garden practice label. Requires ARMED phase, real grounded room-owned arrival/practice collider, valid room marker and camera directions. Ordinary running, no camera, unrelated support and airborne branches preserve prior hints.
+
+Native Godot 4.8 / Rapier3D 0.36.2 headless: stock 5/5 diagnostic and candidate 6/6. Actual ordinary arrival support shows Practice slope: Back / Start: Ahead; real 180-degree orbit reverses both. Actual short rear support (12 contact samples) displays UNTIMED SLOPE / Return to start: Ahead, reversed camera Back. Challenge snapshot unchanged; no earned Garden practice display or other HUD field changed. Actual forward arrival restores precisely the same timed HUD as stock. Native data/string and camera state only, no new entire practice or course replay, graphical or human claims.
