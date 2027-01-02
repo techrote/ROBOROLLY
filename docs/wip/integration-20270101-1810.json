@@ -1,0 +1,201 @@
+{
+  "runtime": {
+    "donor_zip_sha256": "7a45f0c62e0d86aef7670e44c12f594c0772506d6276f77954d1a5178a83efc2",
+    "donor_manifest_sha256": "641011747480cc2846e26cee20fef1bb0130fd247eef90280d6a55459bc33b34",
+    "files": [
+      {
+        "path": "engine/Godot_v4.8-stable_win64.exe",
+        "bytes": 159709848,
+        "sha256": "8c7728414c31641c0ce9411dc0e00f2f06915890d7fbf94e63b6592379ee491c"
+      },
+      {
+        "path": "engine/Godot_v4.8-stable_win64_console.exe",
+        "bytes": 205672,
+        "sha256": "ed6b4ff9746751385a42427bc2000307002a220d3672a9aed9c0fea44669527e"
+      },
+      {
+        "path": "addons/godot-rapier3d/bin/editor/libgodot_rapier.windows.x86_64-pc-windows-msvc.dll",
+        "bytes": 12276224,
+        "sha256": "054e2f9376e9f746cdf962ad0fa77ae9268573852470df68fa3d212322a3aee9"
+      },
+      {
+        "path": "addons/godot-rapier3d/bin/libgodot_rapier.windows.x86_64-pc-windows-msvc.dll",
+        "bytes": 12199424,
+        "sha256": "ff4345e9da02f1b96af94322ebb69f6e158afafb3b41c0562c0d9a8d88553135"
+      },
+      {
+        "path": "addons/godot-rapier3d/faucet_3d.gd",
+        "bytes": 876,
+        "sha256": "5991af620292360be053a3522700ce2622b1f09163270ce8ba45d09679b469b1"
+      },
+      {
+        "path": "addons/godot-rapier3d/faucet_3d.gd.uid",
+        "bytes": 20,
+        "sha256": "3576747e3c2b797ac514baf4bd39f1cb07a7bbe8b42713c63cfed3730ab53d3f"
+      },
+      {
+        "path": "addons/godot-rapier3d/fluid_3d_box.gd",
+        "bytes": 475,
+        "sha256": "5c3ff3a1a011bb69538da6f330121b2d67b4d443cf54823bf35ec8b45501162d"
+      },
+      {
+        "path": "addons/godot-rapier3d/fluid_3d_box.gd.uid",
+        "bytes": 20,
+        "sha256": "a325d48ff7361cb3acb77bbf6890ed171bff77fa6a92dbab322db143195abe2c"
+      },
+      {
+        "path": "addons/godot-rapier3d/fluid_3d_renderer.gd",
+        "bytes": 987,
+        "sha256": "a0bb527a0e4971845825c95b46d6391f97a13697000497d00f675fa98e711138"
+      },
+      {
+        "path": "addons/godot-rapier3d/fluid_3d_renderer.gd.uid",
+        "bytes": 20,
+        "sha256": "e5e65081f032268866e966e8ac4787f40a055fe85261f3a35cea3973cd23dd93"
+      },
+      {
+        "path": "addons/godot-rapier3d/fluid_3d_sphere.gd",
+        "bytes": 200,
+        "sha256": "b0d64e0c06f327d4d7123ee4e343ac0f87d928356be319a01fc2dd9e620fff0d"
+      },
+      {
+        "path": "addons/godot-rapier3d/fluid_3d_sphere.gd.uid",
+        "bytes": 19,
+        "sha256": "c77a4cb6dd17ebadf18cd5bd08d13e618dea0f41698ab53c41fe959bc1ac376c"
+      },
+      {
+        "path": "addons/godot-rapier3d/godot-rapier3d.gdextension",
+        "bytes": 3849,
+        "sha256": "f3b4df61f4f43fe96f2c93ecbbface6c584f65993761446b92baf8243f6b7c58"
+      },
+      {
+        "path": "addons/godot-rapier3d/godot-rapier3d.gdextension.uid",
+        "bytes": 20,
+        "sha256": "547d3f4842ca6c2d001179c1ec573957783d583f5eb82b6d40d93b34939397f3"
+      },
+      {
+        "path": "addons/godot-rapier3d/LICENSE",
+        "bytes": 1102,
+        "sha256": "b876a61b43cc648b56428d56a484784a88d4231809e4d7f4fd8dbdb6772400e8"
+      },
+      {
+        "path": "addons/godot-rapier3d/logo_square_3d.png",
+        "bytes": 38023,
+        "sha256": "55924380ad6c5d6bc62913833b53f71c1efecb909e6b94a959d1ce003f6ee830"
+      },
+      {
+        "path": "addons/godot-rapier3d/logo_square_3d.png.import",
+        "bytes": 1073,
+        "sha256": "25272a53e1e340bbeec521439bda7cf5147e0548d0e9a96f6198d6144b437624"
+      },
+      {
+        "path": "addons/godot-rapier3d/plugin.info.cfg",
+        "bytes": 212,
+        "sha256": "8cd339e62c3acb0d307351b35dc65f0c065bd1ee7204cf42eab4ea244163a63f"
+      },
+      {
+        "path": "addons/godot-rapier3d/THIRDPARTY.txt",
+        "bytes": 15824,
+        "sha256": "63405a03af6a0a85dace7cc08001b34f28e8792dd2b7fb4de09137a6b58392df"
+      },
+      {
+        "path": "notices/Godot-license-and-third-party.json",
+        "bytes": 116625,
+        "sha256": "12f59bbe082f6659a74520d9286c87a2b5b95dba07dc7229bc0a648b8964f62f"
+      },
+      {
+        "path": "notices/PROVENANCE.txt",
+        "bytes": 519,
+        "sha256": "febd14d8fe4f2e871158aca998a15b0e4063b7fb43e7c2bcc99c45ae4cdc55a4"
+      },
+      {
+        "path": "notices/Rapier-LICENSE.txt",
+        "bytes": 1102,
+        "sha256": "b876a61b43cc648b56428d56a484784a88d4231809e4d7f4fd8dbdb6772400e8"
+      },
+      {
+        "path": "notices/Rapier-THIRDPARTY.txt",
+        "bytes": 15824,
+        "sha256": "63405a03af6a0a85dace7cc08001b34f28e8792dd2b7fb4de09137a6b58392df"
+      }
+    ],
+    "source_game_copied": false,
+    "notices_retained": true
+  },
+  "initial_editor_import_exit": -1073741819,
+  "clean_headless_main_exit": 0,
+  "focused_native_exit": 0,
+  "missing_addon_refusal_exit": 0,
+  "normal_main": {
+    "active_server_class": "RapierPhysicsServer3D",
+    "actual_driver": "vulkan",
+    "actual_method": "forward_plus",
+    "admitted": true,
+    "configured_backend": "Rapier3D",
+    "configured_renderer": "forward_plus",
+    "contract_version": 1,
+    "engine": "4.8-stable (official)",
+    "engine_hash": "6b1d9928daae3867beddb1110a99468b4b09cf34",
+    "engine_ok": true,
+    "entry_spawned": true,
+    "extension_class_registered": true,
+    "graphical_vulkan": false,
+    "headless": true,
+    "qualification": "headless_cpu_only",
+    "ticks_per_second": 60,
+    "verified_rapier": true
+  },
+  "positive": {
+    "after_brake_speed": 0.239333316683769,
+    "backend": {
+      "active_server_class": "RapierPhysicsServer3D",
+      "actual_driver": "vulkan",
+      "actual_method": "forward_plus",
+      "admitted": true,
+      "configured_backend": "Rapier3D",
+      "configured_renderer": "forward_plus",
+      "contract_version": 1,
+      "engine": "4.8-stable (official)",
+      "engine_hash": "6b1d9928daae3867beddb1110a99468b4b09cf34",
+      "engine_ok": true,
+      "entry_spawned": true,
+      "extension_class_registered": true,
+      "graphical_vulkan": false,
+      "headless": true,
+      "qualification": "headless_cpu_only",
+      "ticks_per_second": 60,
+      "verified_rapier": true
+    },
+    "before_brake_speed": 4.67589712142944,
+    "initial_y": 1.79999995231628,
+    "max_y": 0.742895603179932,
+    "min_z": -4.24624061584473,
+    "normal_gameplay_claim": false,
+    "probe_only": true,
+    "settled_contacts": 1,
+    "settled_y": 0.449930816888809,
+    "slope_contact": true,
+    "teleport": false
+  },
+  "negative": {
+    "active_server_class": "PhysicsServer3D",
+    "actual_driver": "vulkan",
+    "actual_method": "forward_plus",
+    "admitted": false,
+    "configured_backend": "Rapier3D",
+    "configured_renderer": "forward_plus",
+    "contract_version": 1,
+    "engine": "4.8-stable (official)",
+    "engine_hash": "6b1d9928daae3867beddb1110a99468b4b09cf34",
+    "engine_ok": true,
+    "entry_spawned": false,
+    "extension_class_registered": false,
+    "graphical_vulkan": false,
+    "headless": true,
+    "qualification": "refused",
+    "ticks_per_second": 60,
+    "verified_rapier": false
+  },
+  "project_godot_base_blob": "06ce8385c895c4f28deef900ebfe01563f534f4e",
+  "actual_graphical_render": false
+}

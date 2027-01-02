@@ -1,0 +1,128 @@
+{
+  "source_log_sha256": "34a10699a5618933a378dd8ac0fdb0175d6c0c39682ba7f138af8b51c710fda4",
+  "earned": {
+    "best_ticks": {
+      "JUMP": 480
+    },
+    "canopy": {
+      "best_ticks": {
+        "OFFSET_HOP": 375
+      },
+      "distance": 37.9340645074844,
+      "markers": [
+        "canopy_entry",
+        "canopy_takeoff",
+        "canopy_receiver",
+        "canopy_rejoin",
+        "canopy_exit"
+      ],
+      "phase": "FINISHED",
+      "result": {
+        "contact_ticks": {
+          "bank": 0,
+          "catch": 0,
+          "end": 60,
+          "receiver": 95
+        },
+        "distance": 37.9340645074844,
+        "hops": 1,
+        "markers": [
+          "canopy_entry",
+          "canopy_takeoff",
+          "canopy_receiver",
+          "canopy_rejoin",
+          "canopy_exit"
+        ],
+        "route": "OFFSET_HOP",
+        "run_id": 1,
+        "ticks": 375
+      },
+      "ticks": 375
+    },
+    "distance": 45.529573738575,
+    "hint": "Garden complete: Offset Hop / retry",
+    "markers": [
+      "arrival",
+      "crest",
+      "launch",
+      "receive",
+      "finish"
+    ],
+    "phase": "FINISHED",
+    "result": {
+      "distance": 45.529573738575,
+      "markers": [
+        "arrival",
+        "crest",
+        "launch",
+        "receive",
+        "finish"
+      ],
+      "route": "JUMP",
+      "run_id": 1,
+      "ticks": 480
+    },
+    "run_id": 1,
+    "spillway": {
+      "best_ticks": {
+        "RAIL_GRIND": 412
+      },
+      "distance": 35.6568091511726,
+      "markers": [
+        "spill_entry",
+        "spill_rail",
+        "spill_rejoin",
+        "spill_exit"
+      ],
+      "phase": "FINISHED",
+      "result": {
+        "contact_ticks": {
+          "bank": 0,
+          "basin": 80,
+          "rail_grind": 139,
+          "tray": 0
+        },
+        "distance": 35.6568091511726,
+        "markers": [
+          "spill_entry",
+          "spill_rail",
+          "spill_rejoin",
+          "spill_exit"
+        ],
+        "route": "RAIL_GRIND",
+        "run_id": 1,
+        "ticks": 412
+      },
+      "ticks": 412
+    },
+    "ticks": 480,
+    "version": 1
+  },
+  "unearned": {
+    "best_ticks": {},
+    "canopy": {
+      "best_ticks": {},
+      "distance": 0.0,
+      "markers": [],
+      "phase": "LOCKED",
+      "result": {},
+      "ticks": 0
+    },
+    "distance": 0.0,
+    "hint": "Roll through arrival",
+    "markers": [],
+    "phase": "ARMED",
+    "result": {},
+    "run_id": 1,
+    "spillway": {
+      "best_ticks": {},
+      "distance": 0.0,
+      "markers": [],
+      "phase": "LOCKED",
+      "result": {},
+      "ticks": 0
+    },
+    "ticks": 0,
+    "version": 1
+  }
+}

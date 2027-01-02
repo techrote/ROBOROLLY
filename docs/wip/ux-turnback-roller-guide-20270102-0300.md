@@ -1,0 +1,5 @@
+# Turnback roller guidance — 2027-01-02 03:00
+
+Physical contact with the optional left roller strip now identifies the rhythm line. Before the matching-grade merge, keep rolling forward over the crests rather than pointing across the disjoint edge. After z=-136.9, the shared-grade final segments provide an inward-forward arrow toward the wide entry. Camera-relative bearing changes when the camera orbits, and normal main entry, runoff and return priorities remain unchanged. Existing unranked practice and all three earned-stage displays are preserved.
+
+Actual native Godot 4.8 / Rapier3D 0.36.2 stationary support probes: stock 6/6 diagnostic, candidate 7/7, prior runoff guide 7/7. On native Roller01, stock CHOICE/Ahead becomes ROLLER LINE/Ahead; on Roller09, stock CHOICE/Ahead becomes ROLLER MERGE/Ahead Right (camera reversed: Back Left). Real ordinary TurnbackEntry record is identical. Unsupported and unrelated support suppress the new guidance; native actual rim, apron, runoff and receipt comparisons pass. This evaluates actual HUD strings and camera/support, not a rendered visual evaluation or new whole-course traversal.
